@@ -1,0 +1,2652 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="pukbob Gym">
+    <title>pukbob GymLog Pro</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Performance & Volume Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Google Identity Services (for Google Drive Auto-Sync when hosted on HTTPS) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Prompt', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        ios: {
+                            bgLight: '#F2F2F7',
+                            bgDark: '#000000',
+                            cardLight: '#FFFFFF',
+                            cardDark: '#1C1C1E',
+                            cardDarkElevated: '#2C2C2E',
+                            blue: '#007AFF',
+                            blueDark: '#0A84FF',
+                            green: '#34C759',
+                            orange: '#FF9500',
+                            red: '#FF3B30',
+                            purple: '#AF52DE',
+                            borderLight: '#E5E5EA',
+                            borderDark: '#38383A'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+            font-family: 'Inter', 'Prompt', -apple-system, sans-serif;
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .ios-blur {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        .pb-safe {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        .pt-safe {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-ios-bgLight dark:bg-ios-bgDark text-gray-900 dark:text-gray-100 min-h-screen flex flex-col select-none">
+
+    <!-- ==================== STICKY TOP BAR & REST TIMER ==================== -->
+    <header class="sticky top-0 z-40 bg-ios-cardLight/85 dark:bg-ios-cardDark/85 ios-blur border-b border-ios-borderLight dark:border-ios-borderDark pt-safe">
+        <div class="max-w-xl mx-auto px-4 py-2.5 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-ios-blue to-indigo-600 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-dumbbell text-base"></i>
+                </div>
+                <div>
+                    <div class="flex items-center space-x-1.5">
+                        <h1 class="text-base font-extrabold tracking-tight leading-none">pukbob GymLog</h1>
+                        <span id="driveStatusDot" title="สถานะ Google Drive Sync" class="w-2 h-2 rounded-full bg-gray-400"></span>
+                    </div>
+                    <p id="headerSubtitle" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">Master Program & Performance</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <!-- Quick Manual Timer Toggle -->
+                <button type="button" onclick="startRestTimer(120, 'Manual Timer')" class="px-2.5 py-1.5 rounded-xl bg-ios-blue/10 dark:bg-ios-blueDark/20 text-ios-blue dark:text-ios-blueDark text-xs font-bold flex items-center space-x-1 active:scale-95 transition">
+                    <i class="fa-regular fa-clock"></i>
+                    <span>Timer</span>
+                </button>
+                <!-- Theme Toggle -->
+                <button type="button" onclick="toggleTheme()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-ios-cardDarkElevated flex items-center justify-center text-gray-600 dark:text-gray-300 active:scale-95 transition">
+                    <i id="themeIcon" class="fa-solid fa-sun text-sm"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Rest Timer Floating Bar (Auto-pops when set is completed) -->
+        <div id="restTimerBanner" class="hidden bg-gray-900 dark:bg-ios-cardDarkElevated text-white border-t border-gray-800 dark:border-ios-borderDark">
+            <div class="max-w-xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center space-x-2.5 min-w-0">
+                    <div class="w-2.5 h-2.5 rounded-full bg-ios-green animate-ping shrink-0"></div>
+                    <div class="min-w-0">
+                        <div class="flex items-baseline space-x-2">
+                            <span id="timerDisplay" class="font-mono text-2xl font-extrabold text-ios-green tracking-wider">02:00</span>
+                            <span id="timerTargetBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-gray-300 truncate">Rest</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ±15s Quick Adjust & Controls -->
+                <div class="flex items-center space-x-1.5 shrink-0">
+                    <button type="button" onclick="adjustRestTimer(-15)" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold active:scale-95 transition">
+                        -15s
+                    </button>
+                    <button type="button" onclick="adjustRestTimer(15)" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold active:scale-95 transition">
+                        +15s
+                    </button>
+                    <button type="button" onclick="togglePauseTimer()" id="timerPauseBtn" class="w-8 h-8 rounded-xl bg-ios-orange/20 text-ios-orange flex items-center justify-center active:scale-95 transition">
+                        <i class="fa-solid fa-pause text-xs"></i>
+                    </button>
+                    <button type="button" onclick="stopAndHideTimer()" class="w-8 h-8 rounded-xl bg-ios-red/20 text-ios-red flex items-center justify-center active:scale-95 transition">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT CONTAINER ==================== -->
+    <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-4 pb-28">
+
+        <!-- ================================================================ -->
+        <!-- TAB 1: WORKOUT (ACTIVE SESSION)                                  -->
+        <!-- ================================================================ -->
+        <section id="panel-workout" class="tab-panel space-y-4">
+
+            <!-- Workout Date & Automatic Day-of-Week Card -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between gap-3">
+                <div class="flex items-center space-x-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-ios-blue/15 dark:bg-ios-blueDark/20 text-ios-blue dark:text-ios-blueDark flex items-center justify-center shrink-0">
+                        <i class="fa-regular fa-calendar-check text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center space-x-1.5">
+                            <span id="sessionDerivedDayBadge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-ios-blue text-white">วันอาทิตย์ • SUN</span>
+                        </div>
+                        <div id="sessionFormattedDateText" class="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1 truncate">29 พ.ย. 2026</div>
+                    </div>
+                </div>
+                <label class="px-3 py-2 rounded-xl bg-gray-100 dark:bg-ios-cardDarkElevated text-xs font-bold text-ios-blue dark:text-ios-blueDark cursor-pointer active:scale-95 transition shrink-0 flex items-center space-x-1.5">
+                    <i class="fa-regular fa-calendar"></i>
+                    <span>เปลี่ยนวันที่</span>
+                    <input type="date" id="sessionDateInput" onchange="handleSessionDateChange(this.value)" class="sr-only">
+                </label>
+            </div>
+
+            <!-- Master Split Selector Pills -->
+            <div class="space-y-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block">เลือกโปรแกรมฝึก (Master Template)</span>
+                <div id="splitSelectorGrid" class="grid grid-cols-2 gap-2">
+                    <!-- Rendered dynamically from Master Programs -->
+                </div>
+            </div>
+
+            <!-- Session Reminder Banner (e.g., Stretching reminder on Lower Day) -->
+            <div id="sessionReminderBanner" class="hidden rounded-2xl bg-amber-500/15 border border-amber-500/30 p-3 flex items-start space-x-2.5">
+                <i class="fa-solid fa-person-walking text-amber-500 mt-0.5"></i>
+                <div class="text-xs text-amber-800 dark:text-amber-200 font-medium" id="sessionReminderText"></div>
+            </div>
+
+            <!-- Live Session Volume & Progress Strip -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between">
+                <div>
+                    <span class="text-[11px] font-semibold text-gray-400 block">Main Set Volume รอบนี้</span>
+                    <span id="liveSessionVolume" class="text-lg font-extrabold text-gray-900 dark:text-white">0 kg</span>
+                </div>
+                <div class="text-right">
+                    <span class="text-[11px] font-semibold text-gray-400 block">เซตหลักที่ทำแล้ว</span>
+                    <span id="liveCompletedSets" class="text-sm font-bold text-ios-green">0 / 0 เซต</span>
+                </div>
+            </div>
+
+            <!-- Active Exercises List -->
+            <div id="activeExercisesContainer" class="space-y-4">
+                <!-- Exercise cards rendered here -->
+            </div>
+
+            <!-- Add Extra Exercise During Session -->
+            <button type="button" onclick="openAddExtraExerciseModal()" class="w-full py-3.5 rounded-2xl border-2 border-dashed border-gray-300 dark:border-ios-borderDark text-gray-500 dark:text-gray-400 text-sm font-bold hover:border-ios-blue hover:text-ios-blue transition flex items-center justify-center space-x-2 active:scale-[0.99]">
+                <i class="fa-solid fa-plus"></i>
+                <span>เพิ่มท่าพิเศษเฉพาะเซสชันนี้</span>
+            </button>
+
+            <!-- Session Notes & Finish CTA -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 space-y-3 border border-ios-borderLight/60 dark:border-ios-borderDark/60">
+                <label class="text-xs font-bold text-gray-400 block">โน้ตเพิ่มเติมหลังซ้อม (เช่น ความล้า / ยิมสำรอง)</label>
+                <input type="text" id="sessionNotesInput" placeholder="เช่น ยิมที่ทำงาน, แรงดีมาก, ปรับเบาะระดับ 3..." class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ios-blue">
+
+                <button type="button" onclick="finishAndSaveSession()" class="w-full py-4 rounded-2xl bg-ios-green hover:bg-emerald-500 text-white font-extrabold text-base shadow-lg shadow-ios-green/25 active:scale-[0.98] transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-circle-check text-lg"></i>
+                    <span>จบเซสชัน & คำนวณ Performance</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- TAB 2: MASTER PROGRAM EDITOR                                     -->
+        <!-- ================================================================ -->
+        <section id="panel-master" class="tab-panel hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-extrabold">Master Program</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">เทมเพลตหลัก ปรับเซตวอร์ม ท่าสำรอง และเวลาพักเริ่มต้น</p>
+                </div>
+                <button type="button" onclick="confirmResetMasterToDefault()" class="px-3 py-1.5 rounded-xl bg-ios-red/10 text-ios-red text-xs font-bold active:scale-95 transition">
+                    รีเซ็ตค่าเริ่มต้น
+                </button>
+            </div>
+
+            <!-- Master Split Selector Tabs -->
+            <div id="masterEditorTabs" class="flex space-x-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Master Exercises Editor List -->
+            <div id="masterEditorContent" class="space-y-3">
+                <!-- Rendered dynamically -->
+            </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- TAB 3: PERFORMANCE SCORE & HISTORY                               -->
+        <!-- ================================================================ -->
+        <section id="panel-analytics" class="tab-panel hidden space-y-4">
+            <!-- Split Filter -->
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold">Performance & Volume</h2>
+                <select id="analyticsSplitFilter" onchange="setAnalyticsFilter(this.value)" class="bg-ios-cardLight dark:bg-ios-cardDark border border-ios-borderLight dark:border-ios-borderDark rounded-xl px-3 py-1.5 text-xs font-bold outline-none">
+                    <option value="ALL">ทุกเซสชัน (All Splits)</option>
+                </select>
+            </div>
+
+            <!-- Overall Performance Score Hero Card -->
+            <div id="performanceHeroCard" class="bg-gradient-to-br from-gray-900 to-gray-800 dark:from-ios-cardDark dark:to-ios-cardDarkElevated text-white rounded-3xl p-5 shadow-lg border border-white/10 space-y-4">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Trend Chart Card -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 border border-ios-borderLight/60 dark:border-ios-borderDark/60 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-gray-500 dark:text-gray-400">แนวโน้มพัฒนาการ</span>
+                    <select id="chartMetricSelect" onchange="renderAnalyticsChart()" class="bg-gray-100 dark:bg-ios-cardDarkElevated rounded-xl px-2.5 py-1 text-xs font-bold outline-none">
+                        <option value="score">Performance Score (%)</option>
+                        <option value="volume">Main Volume รวม (kg)</option>
+                        <option value="exercise">เจาะจงรายท่า (e1RM)</option>
+                    </select>
+                </div>
+                <div id="chartExercisePickerWrap" class="hidden">
+                    <select id="chartExerciseDropdown" onchange="renderAnalyticsChart()" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated rounded-xl px-3 py-2 text-xs font-semibold outline-none"></select>
+                </div>
+                <div class="relative h-48 w-full">
+                    <canvas id="analyticsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Workout History Logs -->
+            <div class="space-y-2.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">ประวัติการฝึกย้อนหลัง</h3>
+                <div id="historyLogsContainer" class="space-y-2.5">
+                    <!-- History items rendered here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- TAB 4: GOOGLE DRIVE SYNC & BACKUP                                -->
+        <!-- ================================================================ -->
+        <section id="panel-sync" class="tab-panel hidden space-y-4">
+            <div>
+                <h2 class="text-lg font-extrabold">Google Drive Sync & Backup</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">ซิงก์ข้อมูลระหว่าง iPhone และ PC ผ่าน Google Drive ส่วนตัว</p>
+            </div>
+
+            <!-- Google Drive API Connection Card -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 border border-ios-borderLight/60 dark:border-ios-borderDark/60 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center">
+                            <i class="fa-brands fa-google-drive text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold">Google Drive Auto-Sync</h3>
+                            <p id="driveConnectionLabel" class="text-[11px] text-gray-400">ยังไม่เชื่อมต่อ (Local Cache Active)</p>
+                        </div>
+                    </div>
+                    <span id="driveBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-gray-200 dark:bg-ios-cardDarkElevated text-gray-500">Offline</span>
+                </div>
+
+                <div class="space-y-2 pt-1">
+                    <label class="text-[11px] font-semibold text-gray-400 block">Google OAuth Client ID (สำหรับโฮสต์ HTTPS)</label>
+                    <input type="text" id="googleClientIdInput" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated rounded-xl px-3 py-2 text-xs font-mono outline-none">
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="connectGoogleDrive()" class="py-2.5 rounded-xl bg-ios-blue dark:bg-ios-blueDark text-white text-xs font-bold active:scale-95 transition flex items-center justify-center space-x-1.5">
+                            <i class="fa-solid fa-link"></i>
+                            <span>เชื่อมต่อ Drive</span>
+                        </button>
+                        <button type="button" onclick="syncNowWithDrive()" id="syncNowBtn" class="py-2.5 rounded-xl bg-gray-100 dark:bg-ios-cardDarkElevated text-gray-700 dark:text-gray-200 text-xs font-bold active:scale-95 transition flex items-center justify-center space-x-1.5">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>ซิงก์ทันที</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="text-[11px] text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-ios-cardDarkElevated/60 p-3 rounded-xl leading-relaxed">
+                    <i class="fa-solid fa-circle-info text-ios-blue mr-1"></i>
+                    ระบบจะสร้างและอัปเดตไฟล์ชื่อ <code class="font-mono font-bold text-gray-700 dark:text-gray-200">pukbob_workout_master.json</code> ใน Google Drive ของคุณอัตโนมัติทุกครั้งที่จบเซสชันหรือแก้ไข Master Program
+                </div>
+            </div>
+
+            <!-- Manual JSON File Backup (Works offline & iCloud/Drive Files app) -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 border border-ios-borderLight/60 dark:border-ios-borderDark/60 space-y-3">
+                <h3 class="text-sm font-bold">สำรอง / ย้ายไฟล์ JSON ด้วยตนเอง</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400">บันทึกไฟล์ลงแอป Files / Google Drive บน iPhone หรือโหลดไฟล์จากเครื่องอื่นมาใช้งานต่อได้ทันที</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="exportAllDataJSON()" class="py-3 rounded-xl bg-ios-green/15 text-ios-green text-xs font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-file-export"></i>
+                        <span>Export JSON</span>
+                    </button>
+                    <label class="py-3 rounded-xl bg-ios-blue/15 text-ios-blue dark:text-ios-blueDark text-xs font-bold flex items-center justify-center space-x-1.5 cursor-pointer active:scale-95 transition">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span>Import JSON</span>
+                        <input type="file" accept=".json" onchange="importAllDataJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- iPhone Add to Home Screen Tip -->
+            <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-start space-x-3">
+                <div class="w-8 h-8 rounded-xl bg-ios-blue/10 text-ios-blue flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                </div>
+                <div class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                    <strong class="text-gray-800 dark:text-gray-200 block mb-0.5">ใช้งานเต็มจอบน iPhone เหมือนแอปจริง</strong>
+                    เปิดผ่าน Safari แล้วกดปุ่ม <strong>แชร์ (Share)</strong> <i class="fa-solid fa-arrow-up-from-bracket mx-0.5"></i> &rarr; เลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+    <nav class="fixed bottom-0 inset-x-0 z-40 bg-ios-cardLight/90 dark:bg-ios-cardDark/90 ios-blur border-t border-ios-borderLight dark:border-ios-borderDark pb-safe">
+        <div class="max-w-xl mx-auto grid grid-cols-4 py-1.5">
+            <button type="button" onclick="switchTab('workout')" id="tabBtn-workout" class="bottom-tab-btn flex flex-col items-center justify-center py-1 text-ios-blue dark:text-ios-blueDark">
+                <i class="fa-solid fa-dumbbell text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Workout</span>
+            </button>
+            <button type="button" onclick="switchTab('master')" id="tabBtn-master" class="bottom-tab-btn flex flex-col items-center justify-center py-1 text-gray-400">
+                <i class="fa-solid fa-clipboard-list text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Master</span>
+            </button>
+            <button type="button" onclick="switchTab('analytics')" id="tabBtn-analytics" class="bottom-tab-btn flex flex-col items-center justify-center py-1 text-gray-400">
+                <i class="fa-solid fa-chart-line text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">สถิติ & ประวัติ</span>
+            </button>
+            <button type="button" onclick="switchTab('sync')" id="tabBtn-sync" class="bottom-tab-btn flex flex-col items-center justify-center py-1 text-gray-400">
+                <i class="fa-brands fa-google-drive text-lg"></i>
+                <span class="text-[10px] font-bold mt-1">Sync</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== MODAL: SWAP EXERCISE (MACHINE OCCUPIED) ==================== -->
+    <div id="swapExerciseModal" class="fixed inset-0 z-50 hidden bg-black/65 ios-blur flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-ios-cardLight dark:bg-ios-cardDark w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between pb-2 border-b border-ios-borderLight dark:border-ios-borderDark">
+                <div>
+                    <span class="text-[10px] font-bold uppercase text-ios-orange">เครื่องไม่ว่าง • สลับท่าหน้างาน</span>
+                    <h3 id="swapCurrentExTitle" class="text-base font-bold truncate">ชื่อท่าเดิม</h3>
+                </div>
+                <button onclick="closeSwapModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-ios-cardDarkElevated flex items-center justify-center text-gray-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Preset Backup Exercise Card -->
+            <div id="presetBackupWrap" class="space-y-1.5">
+                <span class="text-xs font-bold text-gray-400">ท่าสำรองที่ผูกไว้ใน Master Program:</span>
+                <button type="button" onclick="applyPresetBackup()" class="w-full p-3.5 rounded-2xl bg-ios-blue/10 dark:bg-ios-blueDark/20 border border-ios-blue/30 text-left flex items-center justify-between active:scale-[0.98] transition">
+                    <div>
+                        <div id="presetBackupNameDisplay" class="font-bold text-sm text-ios-blue dark:text-ios-blueDark">Seated DB Lateral Raise</div>
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400">แตะเพื่อสลับใช้ท่าสำรองนี้ทันที</div>
+                    </div>
+                    <i class="fa-solid fa-arrow-right-arrow-left text-ios-blue dark:text-ios-blueDark"></i>
+                </button>
+            </div>
+
+            <!-- Custom Swap Input -->
+            <div class="space-y-2 pt-1">
+                <span class="text-xs font-bold text-gray-400">หรือพิมพ์ชื่อท่าอื่นหน้างาน:</span>
+                <input type="text" id="customSwapNameInput" placeholder="เช่น Smith Machine Incline Press..." class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ios-blue">
+            </div>
+
+            <!-- Scope Toggle: Session Only vs Update Master -->
+            <label class="flex items-center space-x-2.5 text-xs text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-ios-cardDarkElevated p-3 rounded-xl cursor-pointer">
+                <input type="checkbox" id="swapUpdateMasterCheckbox" class="w-4 h-4 rounded accent-ios-blue">
+                <span>อัปเดตท่านี้เป็นท่าหลักใน <strong>Master Program</strong> ด้วยเลย</span>
+            </label>
+
+            <button type="button" onclick="confirmCustomSwap()" class="w-full py-3.5 rounded-2xl bg-ios-blue dark:bg-ios-blueDark text-white font-bold text-sm shadow-md active:scale-[0.98] transition">
+                ยืนยันการสลับท่า
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ADD EXTRA EXERCISE TO SESSION ==================== -->
+    <div id="addExtraExModal" class="fixed inset-0 z-50 hidden bg-black/65 ios-blur flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-ios-cardLight dark:bg-ios-cardDark w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between pb-2 border-b border-ios-borderLight dark:border-ios-borderDark">
+                <h3 class="text-base font-bold">เพิ่มท่าฝึกในเซสชันนี้</h3>
+                <button onclick="closeAddExtraExModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-ios-cardDarkElevated flex items-center justify-center text-gray-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs font-semibold text-gray-400 block mb-1">ชื่อท่าออกกำลังกาย</label>
+                    <input type="text" id="extraExName" placeholder="เช่น Cable Crunch, Hammer Curl..." class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3.5 py-2.5 rounded-xl outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">ประเภทท่า (เวลาพัก)</label>
+                        <select id="extraExType" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none font-semibold">
+                            <option value="compound">Compound (120 วิ)</option>
+                            <option value="isolation">Isolation (90 วิ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">การนับน้ำหนัก</label>
+                        <select id="extraExPerSide" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none font-semibold">
+                            <option value="false">น้ำหนักรวม (Total)</option>
+                            <option value="true">ต่อข้าง (/side ×2)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="button" onclick="confirmAddExtraExercise()" class="w-full py-3.5 rounded-2xl bg-ios-blue dark:bg-ios-blueDark text-white font-bold text-sm">
+                    เพิ่มเข้าเซสชัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: EDIT MASTER EXERCISE ==================== -->
+    <div id="editMasterExModal" class="fixed inset-0 z-50 hidden bg-black/65 ios-blur flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-ios-cardLight dark:bg-ios-cardDark w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-2 border-b border-ios-borderLight dark:border-ios-borderDark">
+                <h3 id="editMasterModalTitle" class="text-base font-bold">แก้ไขท่าใน Master Program</h3>
+                <button onclick="closeEditMasterExModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-ios-cardDarkElevated flex items-center justify-center text-gray-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs font-semibold text-gray-400 block mb-1">ชื่อท่าหลัก (Primary Exercise)</label>
+                    <input type="text" id="mExName" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none font-semibold">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-400 block mb-1">ท่าสำรองเมื่อเครื่องไม่ว่าง (Backup Exercise)</label>
+                    <input type="text" id="mExBackup" placeholder="เช่น Seated DB Lateral Raise" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">ประเภท (เวลาพักเริ่มต้น)</label>
+                        <select id="mExType" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none font-semibold">
+                            <option value="compound">Compound (120 วิ)</option>
+                            <option value="isolation">Isolation (90 วิ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">รูปแบบน้ำหนัก</label>
+                        <select id="mExPerSide" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none font-semibold">
+                            <option value="false">น้ำหนักรวม (kg)</option>
+                            <option value="true">ต่อข้าง (kg/side)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">Warm-up (เซต)</label>
+                        <input type="number" id="mExWarmupSets" min="0" max="6" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2 rounded-xl outline-none text-center font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">Main Set (เซต)</label>
+                        <input type="number" id="mExMainSets" min="1" max="10" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2 rounded-xl outline-none text-center font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-1">Target RIR</label>
+                        <input type="text" id="mExRir" placeholder="0-1" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2 rounded-xl outline-none text-center font-bold">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-400 block mb-1">หมายเหตุอุปกรณ์ / แผ่นเสริม (Load Note)</label>
+                    <input type="text" id="mExNote" placeholder="เช่น +3.4kg plate, BW+16kg/side" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2 rounded-xl outline-none text-xs">
+                </div>
+
+                <button type="button" onclick="saveMasterExerciseEdit()" class="w-full py-3.5 rounded-2xl bg-ios-blue dark:bg-ios-blueDark text-white font-bold text-sm">
+                    บันทึกการตั้งค่าท่า
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: HISTORY DETAIL & EDIT DATE ==================== -->
+    <div id="historyDetailModal" class="fixed inset-0 z-50 hidden bg-black/65 ios-blur flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-ios-cardLight dark:bg-ios-cardDark w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-ios-borderLight dark:border-ios-borderDark">
+                <div>
+                    <h3 id="hDetailTitle" class="font-extrabold text-base">รายละเอียดเซสชัน</h3>
+                    <p id="hDetailMeta" class="text-xs text-gray-400"></p>
+                </div>
+                <button onclick="closeHistoryDetailModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-ios-cardDarkElevated flex items-center justify-center text-gray-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Edit Workout Date Bar -->
+            <div class="mt-3 p-3 rounded-2xl bg-gray-100 dark:bg-ios-cardDarkElevated space-y-2">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-regular fa-calendar-days text-ios-blue dark:text-ios-blueDark"></i>
+                        <span class="text-xs font-bold">วันที่ซ้อมจริง:</span>
+                    </div>
+                    <span id="hDetailDerivedDayBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-ios-blue/15 text-ios-blue dark:text-ios-blueDark">วันอาทิตย์ • SUN</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <input type="date" id="hDetailDateInput" onchange="previewHistoryModalDateDay(this.value)" class="flex-1 bg-white dark:bg-ios-cardDark text-xs font-bold px-3 py-2 rounded-xl border border-ios-borderLight dark:border-ios-borderDark outline-none">
+                    <button type="button" id="hDetailSaveDateBtn" class="px-3.5 py-2 rounded-xl bg-ios-blue dark:bg-ios-blueDark text-white text-xs font-bold active:scale-95 transition shrink-0">
+                        บันทึกวัน
+                    </button>
+                </div>
+            </div>
+
+            <div id="hDetailBody" class="flex-1 overflow-y-auto py-3 space-y-3"></div>
+
+            <button type="button" id="hDetailDeleteBtn" class="w-full py-3 rounded-xl bg-ios-red/15 text-ios-red text-xs font-bold">
+                ลบประวัติเซสชันนี้
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: EDIT MASTER SESSION NAME & REMINDER ==================== -->
+    <div id="editMasterSessionModal" class="fixed inset-0 z-50 hidden bg-black/65 ios-blur flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-ios-cardLight dark:bg-ios-cardDark w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between pb-2 border-b border-ios-borderLight dark:border-ios-borderDark">
+                <div>
+                    <span class="text-[10px] font-bold uppercase text-ios-blue dark:text-ios-blueDark">ตั้งค่าเทมเพลต Master</span>
+                    <h3 class="text-base font-bold">แก้ชื่อโปรแกรม & โน้ตเตือน</h3>
+                </div>
+                <button onclick="closeEditMasterSessionModal()" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-ios-cardDarkElevated flex items-center justify-center text-gray-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-sm">
+                <div>
+                    <label class="text-xs font-semibold text-gray-400 block mb-1">ชื่อโปรแกรม (เช่น PUSH A (Chest Bias))</label>
+                    <input type="text" id="mSessionNameInput" placeholder="PUSH A (Chest Bias)" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none font-semibold">
+                </div>
+
+                <div>
+                    <label class="text-xs font-semibold text-gray-400 block mb-1">โน้ตเตือนท้ายเซสชัน (Footer Reminder)</label>
+                    <input type="text" id="mSessionReminderInput" placeholder="เช่น Stretching remind: quads, hamstrings, calves, glutes" class="w-full bg-gray-100 dark:bg-ios-cardDarkElevated px-3 py-2.5 rounded-xl outline-none text-xs">
+                </div>
+
+                <button type="button" onclick="saveMasterSessionEdit()" class="w-full py-3.5 rounded-2xl bg-ios-blue dark:bg-ios-blueDark text-white font-bold text-sm">
+                    บันทึกการแก้ไขโปรแกรม
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONFIRM DIALOG & TOAST ==================== -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/60 ios-blur flex items-center justify-center p-4">
+        <div class="bg-ios-cardLight dark:bg-ios-cardDark max-w-xs w-full rounded-3xl p-5 text-center space-y-3 shadow-2xl">
+            <h3 id="confirmTitle" class="font-bold text-base">ยืนยัน</h3>
+            <p id="confirmDesc" class="text-xs text-gray-500 dark:text-gray-400"></p>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-gray-100 dark:bg-ios-cardDarkElevated text-xs font-bold">ยกเลิก</button>
+                <button id="confirmOkBtn" class="py-2.5 rounded-xl bg-ios-red text-white text-xs font-bold">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-bold shadow-xl transition-all"></div>
+
+    <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+    <script>
+        // =========================================================================
+        // 1. DEFAULT MASTER PROGRAMS (Clean templates without fixed day tags)
+        // =========================================================================
+        const DEFAULT_MASTER_PROGRAMS = [
+            {
+                id: 'PUSH_A',
+                sessionName: 'PUSH A (Chest Bias)',
+                shortName: 'PUSH A',
+                title: 'PUSH A (Chest Bias)',
+                reminder: '',
+                exercises: [
+                    {
+                        id: 'push_1',
+                        name: 'INCLINE Chest Press Machine',
+                        backupName: 'Incline DB Press',
+                        type: 'compound', // 120s
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1',
+                        warmupCount: 2,
+                        baselineSets: [
+                            { weight: 70, reps: 10 },
+                            { weight: 70, reps: 8 },
+                            { weight: 70, reps: 6 }
+                        ]
+                    },
+                    {
+                        id: 'push_2',
+                        name: 'FLAT M/C Chest Press neutral grip',
+                        backupName: 'Flat DB Press',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '0–1',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 60, reps: 10 },
+                            { weight: 60, reps: 8 },
+                            { weight: 60, reps: 8 }
+                        ]
+                    },
+                    {
+                        id: 'push_3',
+                        name: 'Overhead press',
+                        backupName: 'Seated DB Overhead Press',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 40, reps: 9 },
+                            { weight: 40, reps: 8 },
+                            { weight: 40, reps: 8 }
+                        ]
+                    },
+                    {
+                        id: 'push_4',
+                        name: 'Lower chest Fly (Narrow M/C)',
+                        backupName: 'Cable Decline Fly',
+                        type: 'isolation', // 90s
+                        perSide: true,
+                        loadNote: '',
+                        rir: '2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 19.3, reps: 12 },
+                            { weight: 19.3, reps: 11 },
+                            { weight: 19.3, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'push_5',
+                        name: 'Cable fly',
+                        backupName: 'Pec Deck Fly',
+                        type: 'isolation',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 15.8, reps: 12 },
+                            { weight: 15.8, reps: 10 },
+                            { weight: 15.8, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'push_6',
+                        name: 'Cable side Lateral Raise',
+                        backupName: 'Seated DB Lateral Raise (10kg/side)',
+                        type: 'isolation',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 10.2, reps: 12 },
+                            { weight: 10.2, reps: 12 },
+                            { weight: 10.2, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'push_7',
+                        name: 'Rope push down',
+                        backupName: 'Straight Bar Cable Pushdown',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '0–1',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 26.1, reps: 12 },
+                            { weight: 26.1, reps: 12 },
+                            { weight: 26.1, reps: 10 }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'PULL_A',
+                sessionName: 'PULL A (Lat / Width)',
+                shortName: 'PULL A',
+                title: 'PULL A (Lat / Width)',
+                reminder: '',
+                exercises: [
+                    {
+                        id: 'pull_1',
+                        name: 'Machine Seated Row wide grip',
+                        backupName: 'Chest-Supported T-Bar Row',
+                        type: 'compound',
+                        perSide: false,
+                        loadNote: '81kg + 3.4kg plate',
+                        rir: '0–1',
+                        warmupCount: 2,
+                        baselineSets: [
+                            { weight: 84.4, reps: 10 },
+                            { weight: 84.4, reps: 10 },
+                            { weight: 84.4, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'pull_2',
+                        name: 'DB Row',
+                        backupName: 'Single-Arm Cable Row',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '0–1',
+                        warmupCount: 2,
+                        baselineSets: [
+                            { weight: 47.5, reps: 10 },
+                            { weight: 47.5, reps: 10 },
+                            { weight: 47.5, reps: 9 }
+                        ]
+                    },
+                    {
+                        id: 'pull_3',
+                        name: 'Lat Pulldown',
+                        backupName: 'Neutral Grip Pulldown / Pull-up',
+                        type: 'compound',
+                        perSide: false,
+                        loadNote: '86kg + 2.3kg plate',
+                        rir: '1',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 88.3, reps: 8 },
+                            { weight: 88.3, reps: 8 },
+                            { weight: 88.3, reps: 7 }
+                        ]
+                    },
+                    {
+                        id: 'pull_4',
+                        name: 'Close Grip cable row',
+                        backupName: 'Close Grip Machine Row',
+                        type: 'compound',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '0',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 79, reps: 7 },
+                            { weight: 79, reps: 7 },
+                            { weight: 79, reps: 6 }
+                        ]
+                    },
+                    {
+                        id: 'pull_5',
+                        name: 'Straight Arm Pulldown',
+                        backupName: 'DB Pullover',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 28.4, reps: 12 },
+                            { weight: 28.4, reps: 12 },
+                            { weight: 28.4, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'pull_6',
+                        name: 'Cable Reverse Fly',
+                        backupName: 'Reverse Pec Deck Fly',
+                        type: 'isolation',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 10.2, reps: 10 },
+                            { weight: 10.2, reps: 9 },
+                            { weight: 10.2, reps: 9 }
+                        ]
+                    },
+                    {
+                        id: 'pull_7',
+                        name: 'EZ Bar Curl',
+                        backupName: 'DB Alternating Curl',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 30, reps: 10 },
+                            { weight: 30, reps: 10 },
+                            { weight: 30, reps: 9 }
+                        ]
+                    },
+                    {
+                        id: 'pull_8',
+                        name: 'Cable wrist Curl',
+                        backupName: 'DB Wrist Curl',
+                        type: 'isolation',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 17, reps: 12 },
+                            { weight: 17, reps: 12 },
+                            { weight: 17, reps: 10 }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'PUSH_PULL',
+                sessionName: 'PUSH+PULL',
+                shortName: 'PUSH+PULL',
+                title: 'PUSH+PULL',
+                reminder: '',
+                exercises: [
+                    {
+                        id: 'pp_1',
+                        name: 'Incline chest press',
+                        backupName: 'Incline Smith Machine Press',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '0–1',
+                        warmupCount: 2,
+                        baselineSets: [
+                            { weight: 60, reps: 10 },
+                            { weight: 60, reps: 9 },
+                            { weight: 60, reps: 9 }
+                        ]
+                    },
+                    {
+                        id: 'pp_2',
+                        name: 'M/C Lower row',
+                        backupName: 'Low Cable Row',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '0–1',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 75, reps: 10 },
+                            { weight: 75, reps: 10 },
+                            { weight: 75, reps: 9 }
+                        ]
+                    },
+                    {
+                        id: 'pp_3',
+                        name: 'DB Overhead press',
+                        backupName: 'Machine Shoulder Press',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 37.5, reps: 10 },
+                            { weight: 37.5, reps: 8 },
+                            { weight: 37.5, reps: 7 }
+                        ]
+                    },
+                    {
+                        id: 'pp_4',
+                        name: 'Lat pull down',
+                        backupName: 'Mag-Grip Lat Pulldown',
+                        type: 'compound',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '0',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 93, reps: 8 },
+                            { weight: 93, reps: 7 },
+                            { weight: 93, reps: 7 }
+                        ]
+                    },
+                    {
+                        id: 'pp_5',
+                        name: 'Pecdeck fly',
+                        backupName: 'Seated Cable Fly',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 81, reps: 10 },
+                            { weight: 81, reps: 10 },
+                            { weight: 81, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'pp_6',
+                        name: 'Face pull (2nd)',
+                        backupName: 'Rear Delt Cable Cross',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 28.4, reps: 12 },
+                            { weight: 28.4, reps: 12 },
+                            { weight: 28.4, reps: 12 }
+                        ]
+                    },
+                    {
+                        id: 'pp_7',
+                        name: 'Cable Side lateral raise',
+                        backupName: 'Machine Lateral Raise',
+                        type: 'isolation',
+                        perSide: true,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 12, reps: 12 },
+                            { weight: 12, reps: 12 },
+                            { weight: 12, reps: 12 }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'LOWER_BODY',
+                sessionName: 'LOWER BODY',
+                shortName: 'LOWER BODY',
+                title: 'LOWER BODY',
+                reminder: 'Stretching remind: quads, hamstrings, calves, glutes',
+                exercises: [
+                    {
+                        id: 'low_1',
+                        name: 'Deadlift',
+                        backupName: 'Trap Bar Deadlift / Rack Pull',
+                        type: 'compound',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '0–1',
+                        warmupCount: 2,
+                        baselineSets: [
+                            { weight: 140, reps: 5 },
+                            { weight: 150, reps: 5 },
+                            { weight: 150, reps: 5 },
+                            { weight: 150, reps: 5 },
+                            { weight: 150, reps: 5 },
+                            { weight: 150, reps: 1 }
+                        ]
+                    },
+                    {
+                        id: 'low_2',
+                        name: 'Bulgarian split squat',
+                        backupName: 'Single-Leg Leg Press',
+                        type: 'compound',
+                        perSide: true,
+                        loadNote: 'BW + 16kg/side',
+                        rir: '0–1',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 16, reps: 8 },
+                            { weight: 16, reps: 8 },
+                            { weight: 16, reps: 8 }
+                        ]
+                    },
+                    {
+                        id: 'low_3',
+                        name: 'Lying leg curl',
+                        backupName: 'Seated Leg Curl',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '59kg + 3.4kg plate',
+                        rir: '1',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 62.4, reps: 12 },
+                            { weight: 62.4, reps: 12 },
+                            { weight: 62.4, reps: 10 }
+                        ]
+                    },
+                    {
+                        id: 'low_4',
+                        name: 'Seated calves raise',
+                        backupName: 'Standing Calf Raise Machine',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '0',
+                        warmupCount: 1,
+                        baselineSets: [
+                            { weight: 72, reps: 20 },
+                            { weight: 72, reps: 20 },
+                            { weight: 72, reps: 20 }
+                        ]
+                    },
+                    {
+                        id: 'low_5',
+                        name: 'Adductors',
+                        backupName: 'Cable Hip Adduction',
+                        type: 'isolation',
+                        perSide: false,
+                        loadNote: '',
+                        rir: '1–2',
+                        warmupCount: 0,
+                        baselineSets: [
+                            { weight: 54, reps: 12 },
+                            { weight: 54, reps: 12 },
+                            { weight: 54, reps: 10 }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 2. STORAGE KEYS & APP STATE
+        // =========================================================================
+        const MASTER_KEY = 'pukbob_master_programs_v1';
+        const HISTORY_KEY = 'pukbob_workout_history_v1';
+        const THEME_KEY = 'pukbob_theme_v1';
+        const GDRIVE_CLIENT_KEY = 'pukbob_gdrive_client_id';
+        const GDRIVE_TOKEN_KEY = 'pukbob_gdrive_token_v1';
+        const GDRIVE_TOKEN_EXP_KEY = 'pukbob_gdrive_token_exp_v1';
+        const GDRIVE_FILE_NAME = 'pukbob_workout_master.json';
+
+        let masterPrograms = [];
+        let workoutHistory = [];
+        let activeSplitId = 'PUSH_A';
+        let activeSessionExercises = [];
+        let editingMasterSplitId = 'PUSH_A';
+        let editingMasterExIndex = null;
+        let swappingExIndex = null;
+
+        // Analytics State
+        let analyticsFilterSplit = 'ALL';
+        let chartInstance = null;
+
+        // Timer State
+        let timerSecondsLeft = 120;
+        let timerInterval = null;
+        let timerPaused = false;
+
+        // Google Drive OAuth State
+        let googleTokenClient = null;
+        let googleAccessToken = null;
+
+        // =========================================================================
+        // 3. INITIALIZATION & DATE-TO-DAY HELPERS
+        // =========================================================================
+        const THAI_DAYS = ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'];
+        const ENG_DAYS_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+        function getDayMetadataFromISO(isoDateStr) {
+            if (!isoDateStr || !isoDateStr.includes('-')) {
+                return { thaiDay: '', engShort: '', fullBadge: '', formattedDate: isoDateStr || '' };
+            }
+            const [y, m, d] = isoDateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            const dow = dt.getDay();
+            const thaiDay = THAI_DAYS[dow];
+            const engShort = ENG_DAYS_SHORT[dow];
+            const formattedDate = `${d} ${THAI_MONTHS_SHORT[m - 1]} ${y}`;
+            return {
+                thaiDay,
+                engShort,
+                fullBadge: `${thaiDay} • ${engShort}`,
+                formattedDate
+            };
+        }
+
+        window.onload = function() {
+            initTheme();
+            loadDataFromLocal();
+            setTodayDate();
+            initGoogleClientInput();
+            handleOAuthRedirectCallback();
+            selectActiveSplit(activeSplitId);
+            renderMasterEditorTabs();
+            renderMasterEditorContent();
+        };
+
+        function initTheme() {
+            const saved = localStorage.getItem(THEME_KEY);
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (saved === 'light') {
+                html.classList.remove('dark');
+                icon.className = 'fa-solid fa-moon text-sm';
+            } else {
+                html.classList.add('dark');
+                icon.className = 'fa-solid fa-sun text-sm';
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem(THEME_KEY, 'light');
+                icon.className = 'fa-solid fa-moon text-sm';
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem(THEME_KEY, 'dark');
+                icon.className = 'fa-solid fa-sun text-sm';
+            }
+            if (chartInstance) renderAnalyticsChart();
+        }
+
+        function setTodayDate() {
+            const d = new Date();
+            const str = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            document.getElementById('sessionDateInput').value = str;
+            handleSessionDateChange(str);
+        }
+
+        function handleSessionDateChange(isoDateStr) {
+            const meta = getDayMetadataFromISO(isoDateStr);
+            document.getElementById('sessionDerivedDayBadge').textContent = meta.fullBadge || 'เลือกวันที่';
+            document.getElementById('sessionFormattedDateText').textContent = meta.formattedDate || '';
+        }
+
+        function loadDataFromLocal() {
+            try {
+                const rawMaster = localStorage.getItem(MASTER_KEY);
+                masterPrograms = rawMaster ? JSON.parse(rawMaster) : JSON.parse(JSON.stringify(DEFAULT_MASTER_PROGRAMS));
+                // Clean any legacy day prefixes from Master templates
+                masterPrograms.forEach(p => {
+                    if (p.dayTag) delete p.dayTag;
+                    if (!p.sessionName) {
+                        const parts = (p.title || p.shortName || '').split('–');
+                        p.sessionName = parts.length > 1 ? parts.slice(1).join('–').trim() : (p.title || p.shortName);
+                    } else if (p.sessionName.includes('–')) {
+                        const parts = p.sessionName.split('–');
+                        p.sessionName = parts.slice(1).join('–').trim();
+                    }
+                    syncProgramDisplayNames(p);
+                });
+                if (!rawMaster) {
+                    localStorage.setItem(MASTER_KEY, JSON.stringify(masterPrograms));
+                }
+
+                const rawHist = localStorage.getItem(HISTORY_KEY);
+                if (rawHist) {
+                    workoutHistory = JSON.parse(rawHist);
+                    workoutHistory.forEach(h => {
+                        if (!h.dayLabel && h.date) {
+                            h.dayLabel = getDayMetadataFromISO(h.date).fullBadge;
+                        }
+                    });
+                } else {
+                    workoutHistory = generateBaselineHistoryFromMaster(masterPrograms);
+                    localStorage.setItem(HISTORY_KEY, JSON.stringify(workoutHistory));
+                }
+
+                if (!masterPrograms.some(p => p.id === activeSplitId) && masterPrograms.length > 0) {
+                    activeSplitId = masterPrograms[0].id;
+                }
+                if (!masterPrograms.some(p => p.id === editingMasterSplitId) && masterPrograms.length > 0) {
+                    editingMasterSplitId = masterPrograms[0].id;
+                }
+            } catch (e) {
+                console.error(e);
+                masterPrograms = JSON.parse(JSON.stringify(DEFAULT_MASTER_PROGRAMS));
+                workoutHistory = [];
+            }
+        }
+
+        function syncProgramDisplayNames(prog) {
+            const cleanName = (prog.sessionName || '').trim();
+            prog.title = cleanName;
+            prog.shortName = cleanName.split('(')[0].trim() || cleanName;
+        }
+
+        function generateBaselineHistoryFromMaster(programs) {
+            const baseDates = ['2026-11-21', '2026-11-22', '2026-11-25', '2026-11-27'];
+            return programs.map((prog, idx) => {
+                const dateStr = baseDates[idx] || '2026-11-20';
+                const exercises = prog.exercises.map(ex => ({
+                    name: ex.name,
+                    type: ex.type,
+                    perSide: ex.perSide,
+                    sets: ex.baselineSets.map(s => ({
+                        type: 'main',
+                        weight: s.weight,
+                        reps: s.reps,
+                        completed: true
+                    }))
+                }));
+                const volume = computeSessionVolume(exercises);
+                return {
+                    id: 'baseline_' + prog.id,
+                    splitId: prog.id,
+                    splitTitle: prog.title,
+                    date: dateStr,
+                    dayLabel: getDayMetadataFromISO(dateStr).fullBadge,
+                    isBaseline: true,
+                    notes: 'Baseline จากตาราง Master เริ่มต้น',
+                    exercises: exercises,
+                    totalVolume: volume,
+                    performanceScore: 100.0,
+                    deltaPercent: 0
+                };
+            }).sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function persistAllLocal() {
+            localStorage.setItem(MASTER_KEY, JSON.stringify(masterPrograms));
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(workoutHistory));
+            if (googleAccessToken) {
+                pushToGoogleDrive(true);
+            }
+        }
+
+        // =========================================================================
+        // 4. NAVIGATION TABS
+        // =========================================================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`panel-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.bottom-tab-btn').forEach(btn => {
+                btn.classList.remove('text-ios-blue', 'dark:text-ios-blueDark');
+                btn.classList.add('text-gray-400');
+            });
+            const activeBtn = document.getElementById(`tabBtn-${tabName}`);
+            activeBtn.classList.remove('text-gray-400');
+            activeBtn.classList.add('text-ios-blue', 'dark:text-ios-blueDark');
+
+            if (tabName === 'analytics') {
+                populateAnalyticsFilterOptions();
+                renderAnalyticsDashboard();
+            } else if (tabName === 'master') {
+                renderMasterEditorTabs();
+                renderMasterEditorContent();
+            }
+        }
+
+        // =========================================================================
+        // 5. ACTIVE WORKOUT SESSION LOGIC
+        // =========================================================================
+        function selectActiveSplit(splitId) {
+            activeSplitId = splitId;
+            renderSplitSelectorGrid();
+
+            const prog = masterPrograms.find(p => p.id === splitId);
+            if (!prog) return;
+
+            const remBanner = document.getElementById('sessionReminderBanner');
+            if (prog.reminder && prog.reminder.trim() !== '') {
+                document.getElementById('sessionReminderText').textContent = prog.reminder;
+                remBanner.classList.remove('hidden');
+            } else {
+                remBanner.classList.add('hidden');
+            }
+
+            activeSessionExercises = prog.exercises.map(ex => {
+                const prevSets = getLatestExerciseSetsFromHistory(ex.name, ex.baselineSets);
+                const sets = [];
+
+                for (let w = 0; w < (ex.warmupCount || 0); w++) {
+                    const refW = prevSets[0]?.weight ? Math.round(prevSets[0].weight * (w === 0 ? 0.5 : 0.75) * 2) / 2 : '';
+                    sets.push({
+                        type: 'warmup',
+                        weight: refW,
+                        reps: w === 0 ? 10 : 6,
+                        prevText: 'Warm-up',
+                        completed: false
+                    });
+                }
+
+                const mainCount = Math.max(1, prevSets.length || 3);
+                for (let m = 0; m < mainCount; m++) {
+                    const prev = prevSets[m] || prevSets[prevSets.length - 1] || { weight: '', reps: '' };
+                    sets.push({
+                        type: 'main',
+                        weight: prev.weight !== '' ? prev.weight : '',
+                        reps: prev.reps !== '' ? prev.reps : '',
+                        prevText: (prev.weight !== '' && prev.reps !== '') ? `${prev.weight}kg × ${prev.reps}` : '-',
+                        completed: false
+                    });
+                }
+
+                return {
+                    masterExId: ex.id,
+                    name: ex.name,
+                    backupName: ex.backupName || '',
+                    type: ex.type || 'compound',
+                    perSide: !!ex.perSide,
+                    loadNote: ex.loadNote || '',
+                    rir: ex.rir || '',
+                    swappedFrom: null,
+                    sets: sets
+                };
+            });
+
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function getLatestExerciseSetsFromHistory(exerciseName, fallbackSets) {
+            const target = exerciseName.trim().toLowerCase();
+            for (const entry of workoutHistory) {
+                const found = entry.exercises.find(e => e.name.trim().toLowerCase() === target);
+                if (found && found.sets && found.sets.length > 0) {
+                    const mainOnly = found.sets.filter(s => s.type === 'main');
+                    if (mainOnly.length > 0) return mainOnly;
+                }
+            }
+            return fallbackSets || [];
+        }
+
+        function renderSplitSelectorGrid() {
+            const container = document.getElementById('splitSelectorGrid');
+            container.innerHTML = masterPrograms.map(prog => {
+                const isSelected = prog.id === activeSplitId;
+                return `
+                    <button type="button" onclick="selectActiveSplit('${prog.id}')"
+                        class="p-3 rounded-2xl text-left transition active:scale-[0.98] border ${
+                            isSelected
+                                ? 'bg-ios-blue dark:bg-ios-blueDark text-white border-transparent shadow-md shadow-ios-blue/20'
+                                : 'bg-ios-cardLight dark:bg-ios-cardDark text-gray-800 dark:text-gray-200 border-ios-borderLight/60 dark:border-ios-borderDark/60'
+                        }">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-ios-cardDarkElevated text-gray-500 dark:text-gray-400'
+                            }">Master</span>
+                            <span class="text-[10px] ${isSelected ? 'text-white/80' : 'text-gray-400'}">${prog.exercises.length} ท่า</span>
+                        </div>
+                        <div class="font-extrabold text-sm truncate">${escapeHtml(prog.sessionName || prog.shortName)}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderActiveExercises() {
+            const container = document.getElementById('activeExercisesContainer');
+            container.innerHTML = activeSessionExercises.map((ex, exIdx) => {
+                const restSec = ex.type === 'compound' ? 120 : 90;
+                const typeLabel = ex.type === 'compound' ? 'Compound • 120s' : 'Isolation • 90s';
+
+                let mainCounter = 0;
+                let warmCounter = 0;
+
+                const setsHtml = ex.sets.map((s, sIdx) => {
+                    const isWarm = s.type === 'warmup';
+                    if (isWarm) warmCounter++; else mainCounter++;
+                    const setBadge = isWarm ? `W${warmCounter}` : `${mainCounter}`;
+
+                    return `
+                        <div class="grid grid-cols-12 gap-1.5 items-center py-1.5 px-2 rounded-xl transition ${
+                            s.completed
+                                ? 'bg-ios-green/12 dark:bg-ios-green/15'
+                                : isWarm ? 'bg-amber-500/8 dark:bg-amber-500/10' : 'bg-gray-50 dark:bg-ios-cardDarkElevated/60'
+                        }">
+                            <div class="col-span-2 flex items-center space-x-1">
+                                <span class="w-6 h-6 rounded-lg text-[11px] font-extrabold flex items-center justify-center ${
+                                    isWarm
+                                        ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
+                                }">${setBadge}</span>
+                                <button type="button" onclick="removeSetFromActiveEx(${exIdx}, ${sIdx})" class="text-gray-400 hover:text-ios-red text-[10px] px-1">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            <div class="col-span-3 text-[11px] text-gray-400 font-medium truncate text-center">
+                                ${escapeHtml(s.prevText)}
+                            </div>
+
+                            <div class="col-span-3">
+                                <input type="number" step="0.1" inputmode="decimal" value="${s.weight}" placeholder="kg"
+                                    onchange="updateActiveSetField(${exIdx}, ${sIdx}, 'weight', this.value)"
+                                    class="w-full bg-white dark:bg-ios-cardDark text-center font-bold text-sm py-1.5 rounded-lg border border-ios-borderLight dark:border-ios-borderDark outline-none focus:border-ios-blue">
+                            </div>
+
+                            <div class="col-span-2">
+                                <input type="number" inputmode="numeric" value="${s.reps}" placeholder="reps"
+                                    onchange="updateActiveSetField(${exIdx}, ${sIdx}, 'reps', this.value)"
+                                    class="w-full bg-white dark:bg-ios-cardDark text-center font-bold text-sm py-1.5 rounded-lg border border-ios-borderLight dark:border-ios-borderDark outline-none focus:border-ios-blue">
+                            </div>
+
+                            <div class="col-span-2 flex justify-end">
+                                <button type="button" onclick="toggleActiveSetDone(${exIdx}, ${sIdx})"
+                                    class="w-9 h-9 rounded-xl flex items-center justify-center font-bold transition active:scale-90 ${
+                                        s.completed
+                                            ? 'bg-ios-green text-white shadow-sm'
+                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-400'
+                                    }">
+                                    <i class="fa-solid fa-check text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 shadow-sm border border-ios-borderLight/60 dark:border-ios-borderDark/60 space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                                        ex.type === 'compound'
+                                            ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
+                                            : 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                                    }">${typeLabel}</span>
+                                    ${ex.perSide ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-500 dark:text-indigo-300">/side (×2)</span>` : ''}
+                                    ${ex.rir ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-500 dark:text-rose-300">RIR ${escapeHtml(ex.rir)}</span>` : ''}
+                                </div>
+                                <h3 class="font-extrabold text-base text-gray-900 dark:text-white leading-snug">${exIdx + 1}. ${escapeHtml(ex.name)}</h3>
+                                ${ex.loadNote ? `<p class="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-0.5"><i class="fa-solid fa-tag mr-1"></i>${escapeHtml(ex.loadNote)}</p>` : ''}
+                                ${ex.swappedFrom ? `<p class="text-[11px] text-ios-orange font-semibold mt-0.5"><i class="fa-solid fa-rotate mr-1"></i>สลับมาจาก: ${escapeHtml(ex.swappedFrom)}</p>` : ''}
+                            </div>
+
+                            <button type="button" onclick="openSwapModal(${exIdx})" title="เครื่องไม่ว่าง / สลับท่า"
+                                class="px-2.5 py-1.5 rounded-xl bg-ios-orange/15 text-ios-orange text-xs font-bold flex items-center space-x-1 shrink-0 active:scale-95 transition">
+                                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                                <span>สลับท่า</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-12 gap-1.5 px-2 text-[10px] font-bold uppercase text-gray-400">
+                            <div class="col-span-2">Set</div>
+                            <div class="col-span-3 text-center">Prev</div>
+                            <div class="col-span-3 text-center">น้ำหนัก (kg)</div>
+                            <div class="col-span-2 text-center">ครั้ง</div>
+                            <div class="col-span-2 text-right">Done</div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            ${setsHtml}
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1 border-t border-ios-borderLight/50 dark:border-ios-borderDark/50">
+                            <div class="flex items-center space-x-2">
+                                <button type="button" onclick="addSetToActiveEx(${exIdx}, 'warmup')" class="px-2.5 py-1 rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400 text-[11px] font-bold active:scale-95 transition">
+                                    + Warm-up
+                                </button>
+                                <button type="button" onclick="addSetToActiveEx(${exIdx}, 'main')" class="px-2.5 py-1 rounded-lg bg-ios-blue/12 dark:bg-ios-blueDark/20 text-ios-blue dark:text-ios-blueDark text-[11px] font-bold active:scale-95 transition">
+                                    + Main Set
+                                </button>
+                            </div>
+                            <button type="button" onclick="startRestTimer(${restSec}, '${escapeJsStr(ex.name)}')" class="text-[11px] font-bold text-gray-400 hover:text-ios-blue flex items-center space-x-1">
+                                <i class="fa-solid fa-stopwatch"></i>
+                                <span>พัก ${restSec}s</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateActiveSetField(exIdx, sIdx, field, val) {
+            const num = val === '' ? '' : parseFloat(val);
+            activeSessionExercises[exIdx].sets[sIdx][field] = isNaN(num) ? '' : num;
+            updateLiveSessionStats();
+        }
+
+        function toggleActiveSetDone(exIdx, sIdx) {
+            const setObj = activeSessionExercises[exIdx].sets[sIdx];
+            setObj.completed = !setObj.completed;
+
+            if (setObj.completed) {
+                const ex = activeSessionExercises[exIdx];
+                const defaultSec = ex.type === 'compound' ? 120 : 90;
+                startRestTimer(defaultSec, ex.name);
+            }
+
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function addSetToActiveEx(exIdx, setType) {
+            const ex = activeSessionExercises[exIdx];
+            const sameTypeSets = ex.sets.filter(s => s.type === setType);
+            const last = sameTypeSets[sameTypeSets.length - 1];
+            ex.sets.push({
+                type: setType,
+                weight: last ? last.weight : '',
+                reps: last ? last.reps : (setType === 'warmup' ? 8 : 10),
+                prevText: setType === 'warmup' ? 'Warm-up' : '-',
+                completed: false
+            });
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function removeSetFromActiveEx(exIdx, sIdx) {
+            if (activeSessionExercises[exIdx].sets.length <= 1) return;
+            activeSessionExercises[exIdx].sets.splice(sIdx, 1);
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function updateLiveSessionStats() {
+            let vol = 0;
+            let totalMain = 0;
+            let doneMain = 0;
+
+            activeSessionExercises.forEach(ex => {
+                const sideMultiplier = ex.perSide ? 2 : 1;
+                ex.sets.forEach(s => {
+                    if (s.type === 'main') {
+                        totalMain++;
+                        if (s.completed) {
+                            doneMain++;
+                            const w = parseFloat(s.weight) || 0;
+                            const r = parseInt(s.reps) || 0;
+                            vol += w * r * sideMultiplier;
+                        }
+                    }
+                });
+            });
+
+            document.getElementById('liveSessionVolume').textContent = `${Math.round(vol).toLocaleString()} kg`;
+            document.getElementById('liveCompletedSets').textContent = `${doneMain} / ${totalMain} เซต`;
+        }
+
+        // =========================================================================
+        // 6. SWAP EXERCISE ON-THE-FLY (MACHINE OCCUPIED)
+        // =========================================================================
+        function openSwapModal(exIdx) {
+            swappingExIndex = exIdx;
+            const ex = activeSessionExercises[exIdx];
+            document.getElementById('swapCurrentExTitle').textContent = ex.name;
+            document.getElementById('customSwapNameInput').value = '';
+            document.getElementById('swapUpdateMasterCheckbox').checked = false;
+
+            const backupWrap = document.getElementById('presetBackupWrap');
+            if (ex.backupName && ex.backupName.trim() !== '') {
+                document.getElementById('presetBackupNameDisplay').textContent = ex.backupName;
+                backupWrap.classList.remove('hidden');
+            } else {
+                backupWrap.classList.add('hidden');
+            }
+
+            document.getElementById('swapExerciseModal').classList.remove('hidden');
+        }
+
+        function closeSwapModal() {
+            document.getElementById('swapExerciseModal').classList.add('hidden');
+            swappingExIndex = null;
+        }
+
+        function applyPresetBackup() {
+            if (swappingExIndex === null) return;
+            const ex = activeSessionExercises[swappingExIndex];
+            if (!ex.backupName) return;
+            executeExerciseSwap(ex.backupName);
+        }
+
+        function confirmCustomSwap() {
+            const customName = document.getElementById('customSwapNameInput').value.trim();
+            if (!customName) {
+                showToast('กรุณาพิมพ์ชื่อท่าใหม่ หรือกดเลือกท่าสำรองด้านบน', 'error');
+                return;
+            }
+            executeExerciseSwap(customName);
+        }
+
+        function executeExerciseSwap(newName) {
+            if (swappingExIndex === null) return;
+            const ex = activeSessionExercises[swappingExIndex];
+            const oldName = ex.name;
+            const updateMaster = document.getElementById('swapUpdateMasterCheckbox').checked;
+
+            ex.swappedFrom = oldName;
+            ex.name = newName;
+            if (ex.backupName === newName) {
+                ex.backupName = oldName;
+            }
+
+            const histSets = getLatestExerciseSetsFromHistory(newName, []);
+            if (histSets.length > 0) {
+                let mIdx = 0;
+                ex.sets.forEach(s => {
+                    if (s.type === 'main') {
+                        const ref = histSets[mIdx] || histSets[histSets.length - 1];
+                        s.weight = ref.weight;
+                        s.reps = ref.reps;
+                        s.prevText = `${ref.weight}kg × ${ref.reps}`;
+                        mIdx++;
+                    }
+                });
+            }
+
+            if (updateMaster && ex.masterExId) {
+                const prog = masterPrograms.find(p => p.id === activeSplitId);
+                const mEx = prog?.exercises.find(item => item.id === ex.masterExId);
+                if (mEx) {
+                    mEx.backupName = mEx.name;
+                    mEx.name = newName;
+                    persistAllLocal();
+                }
+            }
+
+            closeSwapModal();
+            renderActiveExercises();
+            showToast(`สลับเป็น "${newName}" เรียบร้อย`);
+        }
+
+        // Add Extra Exercise Modal
+        function openAddExtraExerciseModal() {
+            document.getElementById('extraExName').value = '';
+            document.getElementById('addExtraExModal').classList.remove('hidden');
+        }
+        function closeAddExtraExModal() {
+            document.getElementById('addExtraExModal').classList.add('hidden');
+        }
+        function confirmAddExtraExercise() {
+            const name = document.getElementById('extraExName').value.trim();
+            if (!name) return;
+            const type = document.getElementById('extraExType').value;
+            const perSide = document.getElementById('extraExPerSide').value === 'true';
+
+            activeSessionExercises.push({
+                masterExId: null,
+                name,
+                backupName: '',
+                type,
+                perSide,
+                loadNote: '',
+                rir: '1',
+                swappedFrom: null,
+                sets: [
+                    { type: 'main', weight: '', reps: '', prevText: '-', completed: false },
+                    { type: 'main', weight: '', reps: '', prevText: '-', completed: false },
+                    { type: 'main', weight: '', reps: '', prevText: '-', completed: false }
+                ]
+            });
+
+            closeAddExtraExModal();
+            renderActiveExercises();
+            updateLiveSessionStats();
+            showToast(`เพิ่มท่า ${name} แล้ว`);
+        }
+
+        // =========================================================================
+        // 7. REST TIMER (±15 SECONDS & WEB AUDIO BEEP)
+        // =========================================================================
+        function startRestTimer(seconds, label = 'Rest') {
+            clearInterval(timerInterval);
+            timerSecondsLeft = Math.max(5, seconds);
+            timerPaused = false;
+
+            document.getElementById('timerTargetBadge').textContent = label;
+            document.getElementById('timerPauseBtn').innerHTML = '<i class="fa-solid fa-pause text-xs"></i>';
+            document.getElementById('restTimerBanner').classList.remove('hidden');
+            updateTimerUI();
+
+            timerInterval = setInterval(() => {
+                if (!timerPaused) {
+                    timerSecondsLeft--;
+                    updateTimerUI();
+                    if (timerSecondsLeft <= 0) {
+                        clearInterval(timerInterval);
+                        playTimerBeep();
+                        if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+                        showToast('หมดเวลาพัก! ลุยเซตต่อไปได้เลย');
+                    }
+                }
+            }, 1000);
+        }
+
+        function adjustRestTimer(deltaSeconds) {
+            timerSecondsLeft = Math.max(0, timerSecondsLeft + deltaSeconds);
+            updateTimerUI();
+        }
+
+        function togglePauseTimer() {
+            timerPaused = !timerPaused;
+            document.getElementById('timerPauseBtn').innerHTML = timerPaused
+                ? '<i class="fa-solid fa-play text-xs"></i>'
+                : '<i class="fa-solid fa-pause text-xs"></i>';
+        }
+
+        function stopAndHideTimer() {
+            clearInterval(timerInterval);
+            document.getElementById('restTimerBanner').classList.add('hidden');
+        }
+
+        function updateTimerUI() {
+            const m = Math.floor(timerSecondsLeft / 60);
+            const s = timerSecondsLeft % 60;
+            const display = document.getElementById('timerDisplay');
+            display.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            if (timerSecondsLeft <= 10 && timerSecondsLeft > 0) {
+                display.classList.remove('text-ios-green');
+                display.classList.add('text-ios-orange');
+            } else {
+                display.classList.remove('text-ios-orange');
+                display.classList.add('text-ios-green');
+            }
+        }
+
+        function playTimerBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                [0, 0.22].forEach(offset => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.frequency.value = 880;
+                    gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+                    osc.start(ctx.currentTime + offset);
+                    osc.stop(ctx.currentTime + offset + 0.18);
+                });
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 8. FINISH SESSION & PERFORMANCE SCORE ENGINE
+        // =========================================================================
+        function computeSessionVolume(exercises) {
+            let total = 0;
+            exercises.forEach(ex => {
+                const mult = ex.perSide ? 2 : 1;
+                ex.sets.forEach(s => {
+                    if (s.type === 'main' && s.completed) {
+                        total += (parseFloat(s.weight) || 0) * (parseInt(s.reps) || 0) * mult;
+                    }
+                });
+            });
+            return Math.round(total * 10) / 10;
+        }
+
+        function computeExerciseBestE1RM(ex) {
+            let best = 0;
+            const mult = ex.perSide ? 2 : 1;
+            ex.sets.forEach(s => {
+                if (s.type === 'main' && s.completed) {
+                    const w = (parseFloat(s.weight) || 0) * mult;
+                    const r = parseInt(s.reps) || 0;
+                    if (w > 0 && r > 0) {
+                        const e1rm = w * (1 + r / 30);
+                        if (e1rm > best) best = e1rm;
+                    }
+                }
+            });
+            return best;
+        }
+
+        function computeSessionPerformanceScore(splitId, currentExercises, currentVolume, targetDateStr = null) {
+            const prevSameSplit = workoutHistory.find(h => {
+                if (h.splitId !== splitId) return false;
+                if (targetDateStr && h.date > targetDateStr) return false;
+                return true;
+            });
+
+            if (!prevSameSplit) {
+                return { score: 100.0, deltaPercent: 0 };
+            }
+
+            const prevVol = prevSameSplit.totalVolume || 1;
+            const volRatio = currentVolume / prevVol;
+
+            let strengthRatios = [];
+            currentExercises.forEach(curEx => {
+                const curBest = computeExerciseBestE1RM(curEx);
+                if (curBest <= 0) return;
+                const prevEx = prevSameSplit.exercises.find(pe => pe.name.trim().toLowerCase() === curEx.name.trim().toLowerCase());
+                if (prevEx) {
+                    const prevBest = computeExerciseBestE1RM(prevEx);
+                    if (prevBest > 0) {
+                        strengthRatios.push(curBest / prevBest);
+                    }
+                }
+            });
+
+            const avgStrengthRatio = strengthRatios.length > 0
+                ? strengthRatios.reduce((a, b) => a + b, 0) / strengthRatios.length
+                : volRatio;
+
+            const combinedRatio = (avgStrengthRatio * 0.6) + (volRatio * 0.4);
+            const score = Math.round(combinedRatio * 1000) / 10;
+            const deltaPercent = Math.round((combinedRatio - 1) * 1000) / 10;
+            return { score, deltaPercent };
+        }
+
+        function recalculateAllPerformanceScores() {
+            const chrono = [...workoutHistory].sort((a, b) => new Date(a.date) - new Date(b.date));
+            const lastBySplit = {};
+
+            chrono.forEach(entry => {
+                entry.dayLabel = getDayMetadataFromISO(entry.date).fullBadge;
+                const prev = lastBySplit[entry.splitId];
+                if (!prev) {
+                    entry.performanceScore = 100.0;
+                    entry.deltaPercent = 0;
+                } else {
+                    const prevVol = prev.totalVolume || 1;
+                    const volRatio = entry.totalVolume / prevVol;
+                    let strengthRatios = [];
+                    entry.exercises.forEach(curEx => {
+                        const curBest = computeExerciseBestE1RM(curEx);
+                        if (curBest <= 0) return;
+                        const prevEx = prev.exercises.find(pe => pe.name.trim().toLowerCase() === curEx.name.trim().toLowerCase());
+                        if (prevEx) {
+                            const prevBest = computeExerciseBestE1RM(prevEx);
+                            if (prevBest > 0) strengthRatios.push(curBest / prevBest);
+                        }
+                    });
+                    const avgStrengthRatio = strengthRatios.length > 0
+                        ? strengthRatios.reduce((a, b) => a + b, 0) / strengthRatios.length
+                        : volRatio;
+                    const combinedRatio = (avgStrengthRatio * 0.6) + (volRatio * 0.4);
+                    entry.performanceScore = Math.round(combinedRatio * 1000) / 10;
+                    entry.deltaPercent = Math.round((combinedRatio - 1) * 1000) / 10;
+                }
+                lastBySplit[entry.splitId] = entry;
+            });
+
+            workoutHistory = chrono.sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function finishAndSaveSession() {
+            const cleanedExercises = activeSessionExercises.map(ex => ({
+                name: ex.name,
+                type: ex.type,
+                perSide: ex.perSide,
+                sets: ex.sets
+                    .filter(s => s.completed && (parseFloat(s.weight) > 0 || parseInt(s.reps) > 0))
+                    .map(s => ({
+                        type: s.type,
+                        weight: parseFloat(s.weight) || 0,
+                        reps: parseInt(s.reps) || 0,
+                        completed: true
+                    }))
+            })).filter(ex => ex.sets.length > 0);
+
+            if (cleanedExercises.length === 0) {
+                showToast('กรุณาติ๊ก Done อย่างน้อย 1 เซตก่อนบันทึกครับ', 'error');
+                return;
+            }
+
+            const prog = masterPrograms.find(p => p.id === activeSplitId);
+            const dateStr = document.getElementById('sessionDateInput').value || new Date().toISOString().slice(0, 10);
+            const notes = document.getElementById('sessionNotesInput').value.trim();
+            const totalVolume = computeSessionVolume(cleanedExercises);
+            const { score, deltaPercent } = computeSessionPerformanceScore(activeSplitId, cleanedExercises, totalVolume, dateStr);
+
+            const newRecord = {
+                id: 'sess_' + Date.now(),
+                splitId: activeSplitId,
+                splitTitle: prog ? prog.title : activeSplitId,
+                date: dateStr,
+                dayLabel: getDayMetadataFromISO(dateStr).fullBadge,
+                notes,
+                exercises: cleanedExercises,
+                totalVolume,
+                performanceScore: score,
+                deltaPercent
+            };
+
+            workoutHistory.unshift(newRecord);
+            recalculateAllPerformanceScores();
+            persistAllLocal();
+            stopAndHideTimer();
+            document.getElementById('sessionNotesInput').value = '';
+
+            const sign = deltaPercent >= 0 ? '+' : '';
+            showToast(`บันทึกสำเร็จ! Score ${score}% (${sign}${deltaPercent}%)`);
+            switchTab('analytics');
+            selectActiveSplit(activeSplitId);
+        }
+
+        // =========================================================================
+        // 9. MASTER PROGRAM EDITOR
+        // =========================================================================
+        function renderMasterEditorTabs() {
+            const container = document.getElementById('masterEditorTabs');
+            container.innerHTML = masterPrograms.map(prog => {
+                const active = prog.id === editingMasterSplitId;
+                return `
+                    <button type="button" onclick="selectMasterEditorSplit('${prog.id}')"
+                        class="px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                            active
+                                ? 'bg-ios-blue dark:bg-ios-blueDark text-white shadow-sm'
+                                : 'bg-ios-cardLight dark:bg-ios-cardDark text-gray-500 dark:text-gray-400 border border-ios-borderLight/60 dark:border-ios-borderDark/60'
+                        }">
+                        ${escapeHtml(prog.sessionName || prog.shortName)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectMasterEditorSplit(splitId) {
+            editingMasterSplitId = splitId;
+            renderMasterEditorTabs();
+            renderMasterEditorContent();
+        }
+
+        function renderMasterEditorContent() {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            const container = document.getElementById('masterEditorContent');
+            if (!prog) return;
+
+            const listHtml = prog.exercises.map((ex, idx) => `
+                <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex items-center flex-wrap gap-1.5">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-ios-cardDarkElevated text-gray-600 dark:text-gray-300">
+                                W:${ex.warmupCount} | Main:${ex.baselineSets.length}
+                            </span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${
+                                ex.type === 'compound' ? 'bg-purple-500/15 text-purple-500' : 'bg-sky-500/15 text-sky-500'
+                            }">
+                                ${ex.type === 'compound' ? 'Compound 120s' : 'Isolation 90s'}
+                            </span>
+                            ${ex.rir ? `<span class="text-[10px] font-bold text-rose-500">RIR ${escapeHtml(ex.rir)}</span>` : ''}
+                        </div>
+                        <div class="font-bold text-sm truncate">${idx + 1}. ${escapeHtml(ex.name)}</div>
+                        <div class="text-[11px] text-gray-400 truncate">
+                            <i class="fa-solid fa-shield-halved mr-1 text-ios-blue"></i>สำรอง: ${escapeHtml(ex.backupName || 'ยังไม่ได้ตั้งค่า')}
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-1.5 shrink-0">
+                        <button type="button" onclick="openEditMasterExModal(${idx})" class="w-8 h-8 rounded-xl bg-ios-blue/12 text-ios-blue dark:text-ios-blueDark flex items-center justify-center active:scale-95">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteMasterExercise(${idx})" class="w-8 h-8 rounded-xl bg-ios-red/12 text-ios-red flex items-center justify-center active:scale-95">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-ios-blue/15 text-ios-blue dark:text-ios-blueDark">Master Template</span>
+                        <div class="font-extrabold text-sm text-gray-900 dark:text-white truncate mt-1">${escapeHtml(prog.sessionName || prog.title)}</div>
+                        ${prog.reminder ? `<p class="text-[11px] text-amber-500 truncate mt-0.5"><i class="fa-solid fa-bell mr-1"></i>${escapeHtml(prog.reminder)}</p>` : ''}
+                    </div>
+                    <button type="button" onclick="openEditMasterSessionModal()" class="px-3 py-2 rounded-xl bg-gray-100 dark:bg-ios-cardDarkElevated text-xs font-bold text-ios-blue dark:text-ios-blueDark flex items-center space-x-1.5 shrink-0 active:scale-95 transition">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>แก้ชื่อโปรแกรม</span>
+                    </button>
+                </div>
+                ${listHtml}
+                <button type="button" onclick="openEditMasterExModal(null)" class="w-full py-3 rounded-2xl border-2 border-dashed border-gray-300 dark:border-ios-borderDark text-xs font-bold text-gray-500 hover:border-ios-blue hover:text-ios-blue transition">
+                    + เพิ่มท่าใหม่ใน ${escapeHtml(prog.sessionName || prog.shortName)}
+                </button>
+            `;
+        }
+
+        function openEditMasterSessionModal() {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            if (!prog) return;
+            document.getElementById('mSessionNameInput').value = prog.sessionName || prog.title;
+            document.getElementById('mSessionReminderInput').value = prog.reminder || '';
+            document.getElementById('editMasterSessionModal').classList.remove('hidden');
+        }
+
+        function closeEditMasterSessionModal() {
+            document.getElementById('editMasterSessionModal').classList.add('hidden');
+        }
+
+        function saveMasterSessionEdit() {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            if (!prog) return;
+            const sessionName = document.getElementById('mSessionNameInput').value.trim();
+            const reminder = document.getElementById('mSessionReminderInput').value.trim();
+
+            if (!sessionName) {
+                showToast('กรุณาระบุชื่อโปรแกรม', 'error');
+                return;
+            }
+
+            prog.sessionName = sessionName;
+            prog.reminder = reminder;
+            syncProgramDisplayNames(prog);
+
+            persistAllLocal();
+            closeEditMasterSessionModal();
+            renderMasterEditorTabs();
+            renderMasterEditorContent();
+            renderSplitSelectorGrid();
+            if (activeSplitId === prog.id) {
+                selectActiveSplit(activeSplitId);
+            }
+            showToast(`อัปเดตโปรแกรม "${prog.title}" เรียบร้อย`);
+        }
+
+        function openEditMasterExModal(exIdx) {
+            editingMasterExIndex = exIdx;
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            const isNew = exIdx === null;
+            document.getElementById('editMasterModalTitle').textContent = isNew ? 'เพิ่มท่าใหม่ใน Master' : 'แก้ไขท่าใน Master';
+
+            if (isNew) {
+                document.getElementById('mExName').value = '';
+                document.getElementById('mExBackup').value = '';
+                document.getElementById('mExType').value = 'compound';
+                document.getElementById('mExPerSide').value = 'false';
+                document.getElementById('mExWarmupSets').value = 1;
+                document.getElementById('mExMainSets').value = 3;
+                document.getElementById('mExRir').value = '1';
+                document.getElementById('mExNote').value = '';
+            } else {
+                const ex = prog.exercises[exIdx];
+                document.getElementById('mExName').value = ex.name;
+                document.getElementById('mExBackup').value = ex.backupName || '';
+                document.getElementById('mExType').value = ex.type || 'compound';
+                document.getElementById('mExPerSide').value = ex.perSide ? 'true' : 'false';
+                document.getElementById('mExWarmupSets').value = ex.warmupCount || 0;
+                document.getElementById('mExMainSets').value = ex.baselineSets.length || 3;
+                document.getElementById('mExRir').value = ex.rir || '';
+                document.getElementById('mExNote').value = ex.loadNote || '';
+            }
+
+            document.getElementById('editMasterExModal').classList.remove('hidden');
+        }
+
+        function closeEditMasterExModal() {
+            document.getElementById('editMasterExModal').classList.add('hidden');
+        }
+
+        function saveMasterExerciseEdit() {
+            const name = document.getElementById('mExName').value.trim();
+            if (!name) {
+                showToast('กรุณากรอกชื่อท่า', 'error');
+                return;
+            }
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            const mainCount = Math.max(1, parseInt(document.getElementById('mExMainSets').value) || 3);
+            const warmupCount = Math.max(0, parseInt(document.getElementById('mExWarmupSets').value) || 0);
+
+            if (editingMasterExIndex === null) {
+                prog.exercises.push({
+                    id: 'custom_' + Date.now(),
+                    name,
+                    backupName: document.getElementById('mExBackup').value.trim(),
+                    type: document.getElementById('mExType').value,
+                    perSide: document.getElementById('mExPerSide').value === 'true',
+                    loadNote: document.getElementById('mExNote').value.trim(),
+                    rir: document.getElementById('mExRir').value.trim(),
+                    warmupCount,
+                    baselineSets: Array.from({ length: mainCount }, () => ({ weight: '', reps: 10 }))
+                });
+            } else {
+                const ex = prog.exercises[editingMasterExIndex];
+                ex.name = name;
+                ex.backupName = document.getElementById('mExBackup').value.trim();
+                ex.type = document.getElementById('mExType').value;
+                ex.perSide = document.getElementById('mExPerSide').value === 'true';
+                ex.warmupCount = warmupCount;
+                ex.rir = document.getElementById('mExRir').value.trim();
+                ex.loadNote = document.getElementById('mExNote').value.trim();
+
+                while (ex.baselineSets.length < mainCount) {
+                    const last = ex.baselineSets[ex.baselineSets.length - 1] || { weight: '', reps: 10 };
+                    ex.baselineSets.push({ ...last });
+                }
+                if (ex.baselineSets.length > mainCount) {
+                    ex.baselineSets = ex.baselineSets.slice(0, mainCount);
+                }
+            }
+
+            persistAllLocal();
+            closeEditMasterExModal();
+            renderMasterEditorContent();
+            if (activeSplitId === editingMasterSplitId) {
+                selectActiveSplit(activeSplitId);
+            }
+            showToast('บันทึกการตั้งค่า Master Program แล้ว');
+        }
+
+        function deleteMasterExercise(idx) {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            showConfirmModal('ลบท่าออกจาก Master?', `ต้องการลบ "${prog.exercises[idx].name}" ออกจากตารางหลักใช่หรือไม่`, () => {
+                prog.exercises.splice(idx, 1);
+                persistAllLocal();
+                renderMasterEditorContent();
+                if (activeSplitId === editingMasterSplitId) selectActiveSplit(activeSplitId);
+                showToast('ลบท่าเรียบร้อย');
+            });
+        }
+
+        function confirmResetMasterToDefault() {
+            showConfirmModal('รีเซ็ตตาราง Master?', 'คืนค่าท่าและจำนวนเซตทั้งหมดกลับเป็นตารางเริ่มต้นของ pukbob (ไม่ลบประวัติการซ้อม)', () => {
+                masterPrograms = JSON.parse(JSON.stringify(DEFAULT_MASTER_PROGRAMS));
+                persistAllLocal();
+                renderMasterEditorTabs();
+                renderMasterEditorContent();
+                selectActiveSplit(activeSplitId);
+                showToast('รีเซ็ตตาราง Master เรียบร้อย');
+            });
+        }
+
+        // =========================================================================
+        // 10. PERFORMANCE SCORE & HISTORY ANALYTICS
+        // =========================================================================
+        function populateAnalyticsFilterOptions() {
+            const select = document.getElementById('analyticsSplitFilter');
+            const current = select.value;
+            select.innerHTML = `<option value="ALL">ทุกเซสชัน (All Splits)</option>` +
+                masterPrograms.map(p => `<option value="${p.id}">${escapeHtml(p.sessionName || p.shortName)}</option>`).join('');
+            if ([...select.options].some(o => o.value === current)) select.value = current;
+
+            const exDrop = document.getElementById('chartExerciseDropdown');
+            const exNames = new Set();
+            workoutHistory.forEach(h => h.exercises.forEach(e => exNames.add(e.name)));
+            exDrop.innerHTML = [...exNames].map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+        }
+
+        function setAnalyticsFilter(val) {
+            analyticsFilterSplit = val;
+            renderAnalyticsDashboard();
+        }
+
+        function renderAnalyticsDashboard() {
+            const filtered = analyticsFilterSplit === 'ALL'
+                ? workoutHistory
+                : workoutHistory.filter(h => h.splitId === analyticsFilterSplit);
+
+            const hero = document.getElementById('performanceHeroCard');
+            if (filtered.length === 0) {
+                hero.innerHTML = `<p class="text-sm text-gray-300">ยังไม่มีข้อมูลการฝึกในหมวดนี้</p>`;
+            } else {
+                const latest = filtered[0];
+                const score = latest.performanceScore ?? 100;
+                const delta = latest.deltaPercent ?? 0;
+                const isUp = delta > 0;
+                const isNeutral = delta === 0;
+
+                const statusBadge = isUp
+                    ? `<span class="px-2.5 py-1 rounded-full bg-ios-green/20 text-ios-green text-xs font-extrabold"><i class="fa-solid fa-arrow-trend-up mr-1"></i>Progressing (+${delta}%)</span>`
+                    : isNeutral
+                        ? `<span class="px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-extrabold">Baseline / Maintained (0%)</span>`
+                        : `<span class="px-2.5 py-1 rounded-full bg-ios-red/20 text-ios-red text-xs font-extrabold"><i class="fa-solid fa-arrow-trend-down mr-1"></i>Drop (${delta}%)</span>`;
+
+                const latestDayLabel = latest.dayLabel || getDayMetadataFromISO(latest.date).fullBadge;
+
+                hero.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Latest Performance Score</span>
+                            <div class="flex items-baseline space-x-2 mt-1">
+                                <span class="text-4xl font-extrabold tracking-tight">${score.toFixed(1)}</span>
+                                <span class="text-xs text-gray-400 font-semibold">/ 100 Baseline</span>
+                            </div>
+                        </div>
+                        ${statusBadge}
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs">
+                        <div>
+                            <span class="text-gray-400 block text-[11px]">เซสชันล่าสุด</span>
+                            <span class="font-bold text-white truncate block">${escapeHtml(latest.splitTitle)}</span>
+                            <span class="text-[10px] text-sky-300 font-semibold block mt-0.5">${escapeHtml(latestDayLabel)} (${latest.date})</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-gray-400 block text-[11px]">Main Set Volume</span>
+                            <span class="font-extrabold text-ios-green text-sm">${Math.round(latest.totalVolume).toLocaleString()} kg</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderAnalyticsChart();
+            renderHistoryLogsList(filtered);
+        }
+
+        function renderAnalyticsChart() {
+            const metric = document.getElementById('chartMetricSelect').value;
+            const exPickerWrap = document.getElementById('chartExercisePickerWrap');
+            if (metric === 'exercise') exPickerWrap.classList.remove('hidden');
+            else exPickerWrap.classList.add('hidden');
+
+            const filtered = (analyticsFilterSplit === 'ALL'
+                ? workoutHistory
+                : workoutHistory.filter(h => h.splitId === analyticsFilterSplit)
+            ).slice().reverse();
+
+            let labels = [];
+            let dataPoints = [];
+            let seriesLabel = '';
+
+            if (metric === 'exercise') {
+                const targetEx = document.getElementById('chartExerciseDropdown').value;
+                seriesLabel = `${targetEx} (Est. 1RM kg)`;
+                workoutHistory.slice().reverse().forEach(h => {
+                    const found = h.exercises.find(e => e.name === targetEx);
+                    if (found) {
+                        const e1rm = computeExerciseBestE1RM(found);
+                        if (e1rm > 0) {
+                            const dMeta = getDayMetadataFromISO(h.date);
+                            labels.push(`${h.date.slice(5)} (${dMeta.engShort})`);
+                            dataPoints.push(Math.round(e1rm * 10) / 10);
+                        }
+                    }
+                });
+            } else {
+                labels = filtered.map(h => {
+                    const dMeta = getDayMetadataFromISO(h.date);
+                    return `${h.date.slice(5)} (${dMeta.engShort})`;
+                });
+                if (metric === 'score') {
+                    seriesLabel = 'Performance Score (%)';
+                    dataPoints = filtered.map(h => h.performanceScore ?? 100);
+                } else {
+                    seriesLabel = 'Main Set Volume (kg)';
+                    dataPoints = filtered.map(h => h.totalVolume);
+                }
+            }
+
+            const ctx = document.getElementById('analyticsChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            const isDark = document.documentElement.classList.contains('dark');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: seriesLabel,
+                        data: dataPoints,
+                        borderColor: '#0A84FF',
+                        backgroundColor: 'rgba(10, 132, 255, 0.15)',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#0A84FF',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: { color: isDark ? '#D1D5DB' : '#374151', font: { size: 11, weight: 'bold' } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: isDark ? '#9CA3AF' : '#6B7280', font: { size: 10 } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            ticks: { color: isDark ? '#9CA3AF' : '#6B7280', font: { size: 10 } },
+                            grid: { color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderHistoryLogsList(list) {
+            const container = document.getElementById('historyLogsContainer');
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-gray-400">ยังไม่มีประวัติการซ้อม</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(item => {
+                const delta = item.deltaPercent ?? 0;
+                const badgeClass = delta > 0
+                    ? 'bg-ios-green/15 text-ios-green'
+                    : delta < 0
+                        ? 'bg-ios-red/15 text-ios-red'
+                        : 'bg-gray-200 dark:bg-ios-cardDarkElevated text-gray-500';
+                const sign = delta > 0 ? '+' : '';
+                const dMeta = getDayMetadataFromISO(item.date);
+
+                return `
+                    <div onclick="openHistoryDetailModal('${item.id}')" class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between cursor-pointer active:scale-[0.99] transition">
+                        <div class="min-w-0">
+                            <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-ios-blue/15 text-ios-blue dark:text-ios-blueDark">${escapeHtml(dMeta.fullBadge)}</span>
+                                <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${escapeHtml(dMeta.formattedDate)}</span>
+                                ${item.isBaseline ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-500">Baseline</span>` : ''}
+                            </div>
+                            <div class="font-bold text-sm truncate">${escapeHtml(item.splitTitle)}</div>
+                            <div class="text-[11px] text-gray-400 mt-0.5">
+                                Volume: <strong class="text-gray-700 dark:text-gray-200">${Math.round(item.totalVolume).toLocaleString()} kg</strong> • ${item.exercises.length} ท่า
+                            </div>
+                        </div>
+
+                        <div class="text-right shrink-0 ml-2">
+                            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${badgeClass}">
+                                ${sign}${delta}%
+                            </span>
+                            <div class="text-[10px] text-gray-400 mt-1">Score ${item.performanceScore ?? 100}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function previewHistoryModalDateDay(isoDateStr) {
+            const dMeta = getDayMetadataFromISO(isoDateStr);
+            document.getElementById('hDetailDerivedDayBadge').textContent = dMeta.fullBadge || '-';
+        }
+
+        function openHistoryDetailModal(id) {
+            const item = workoutHistory.find(h => h.id === id);
+            if (!item) return;
+
+            document.getElementById('hDetailTitle').textContent = item.splitTitle;
+            document.getElementById('hDetailMeta').textContent = `Volume: ${Math.round(item.totalVolume).toLocaleString()} kg • Score: ${item.performanceScore ?? 100}`;
+            document.getElementById('hDetailDateInput').value = item.date;
+            previewHistoryModalDateDay(item.date);
+
+            document.getElementById('hDetailSaveDateBtn').onclick = () => {
+                const newDate = document.getElementById('hDetailDateInput').value;
+                if (!newDate) return;
+                item.date = newDate;
+                item.dayLabel = getDayMetadataFromISO(newDate).fullBadge;
+                recalculateAllPerformanceScores();
+                persistAllLocal();
+                renderAnalyticsDashboard();
+                openHistoryDetailModal(id);
+                showToast(`อัปเดตวันที่เป็น ${item.dayLabel} (${newDate}) แล้ว`);
+            };
+
+            document.getElementById('hDetailBody').innerHTML = item.exercises.map(ex => {
+                const setsText = ex.sets.map(s => `${s.weight}kg×${s.reps}`).join(', ');
+                return `
+                    <div class="bg-gray-50 dark:bg-ios-cardDarkElevated p-3 rounded-xl">
+                        <div class="font-bold text-xs">${escapeHtml(ex.name)} ${ex.perSide ? '<span class="text-indigo-400">(/side)</span>' : ''}</div>
+                        <div class="text-xs text-gray-500 dark:text-gray-300 mt-1 font-mono">${setsText}</div>
+                    </div>
+                `;
+            }).join('') + (item.notes ? `<p class="text-xs text-gray-400 italic">โน้ต: ${escapeHtml(item.notes)}</p>` : '');
+
+            document.getElementById('hDetailDeleteBtn').onclick = () => {
+                showConfirmModal('ลบประวัติเซสชันนี้?', 'ข้อมูลเซสชันนี้จะถูกลบออกถาวร', () => {
+                    workoutHistory = workoutHistory.filter(h => h.id !== id);
+                    recalculateAllPerformanceScores();
+                    persistAllLocal();
+                    closeHistoryDetailModal();
+                    renderAnalyticsDashboard();
+                    showToast('ลบประวัติเรียบร้อย');
+                });
+            };
+
+            document.getElementById('historyDetailModal').classList.remove('hidden');
+        }
+
+        function closeHistoryDetailModal() {
+            document.getElementById('historyDetailModal').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // 11. GOOGLE DRIVE AUTO-SYNC & MANUAL JSON EXPORT/IMPORT (iOS PWA SAFE)
+        // =========================================================================
+        function initGoogleClientInput() {
+            const savedClient = localStorage.getItem(GDRIVE_CLIENT_KEY);
+            if (savedClient) {
+                document.getElementById('googleClientIdInput').value = savedClient;
+            }
+        }
+
+        function getCleanRedirectUri() {
+            return window.location.origin + window.location.pathname;
+        }
+
+        function handleOAuthRedirectCallback() {
+            // 1. Check if returning from Google OAuth redirect with #access_token=...
+            if (window.location.hash && window.location.hash.includes('access_token=')) {
+                const params = new URLSearchParams(window.location.hash.substring(1));
+                const token = params.get('access_token');
+                const expiresIn = parseInt(params.get('expires_in') || '3500', 10);
+
+                // Clean hash from URL bar cleanly
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+
+                if (token) {
+                    googleAccessToken = token;
+                    const expiryTime = Date.now() + (expiresIn * 1000) - 60000;
+                    localStorage.setItem(GDRIVE_TOKEN_KEY, token);
+                    localStorage.setItem(GDRIVE_TOKEN_EXP_KEY, String(expiryTime));
+                    updateDriveConnectedUI(true);
+                    switchTab('sync');
+                    syncNowWithDrive();
+                    return;
+                }
+            }
+
+            // 2. Restore still-valid token from localStorage if available
+            const savedToken = localStorage.getItem(GDRIVE_TOKEN_KEY);
+            const savedExp = parseInt(localStorage.getItem(GDRIVE_TOKEN_EXP_KEY) || '0', 10);
+            if (savedToken && Date.now() < savedExp) {
+                googleAccessToken = savedToken;
+                updateDriveConnectedUI(true);
+            }
+        }
+
+        function connectGoogleDrive() {
+            const clientId = document.getElementById('googleClientIdInput').value.trim();
+            if (!clientId) {
+                showToast('กรุณากรอก Google OAuth Client ID ก่อนเชื่อมต่อ', 'error');
+                return;
+            }
+            localStorage.setItem(GDRIVE_CLIENT_KEY, clientId);
+
+            // Use direct OAuth 2.0 Implicit Redirect Flow (works reliably on iOS Safari & Home Screen PWA without popup blocking)
+            const redirectUri = getCleanRedirectUri();
+            const scope = 'https://www.googleapis.com/auth/drive.file';
+            const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth'
+                + `?client_id=${encodeURIComponent(clientId)}`
+                + `&redirect_uri=${encodeURIComponent(redirectUri)}`
+                + `&response_type=token`
+                + `&scope=${encodeURIComponent(scope)}`
+                + `&include_granted_scopes=true`
+                + `&prompt=consent`;
+
+            window.location.href = authUrl;
+        }
+
+        function updateDriveConnectedUI(connected) {
+            const dot = document.getElementById('driveStatusDot');
+            const badge = document.getElementById('driveBadge');
+            const label = document.getElementById('driveConnectionLabel');
+
+            if (connected) {
+                dot.className = 'w-2 h-2 rounded-full bg-ios-green';
+                badge.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-ios-green/15 text-ios-green';
+                badge.textContent = 'Connected';
+                label.textContent = `ซิงก์กับ ${GDRIVE_FILE_NAME} แล้ว`;
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-gray-400';
+                badge.className = 'text-[10px] font-bold px-2.5 py-1 rounded-full bg-gray-200 dark:bg-ios-cardDarkElevated text-gray-500';
+                badge.textContent = 'Offline';
+                label.textContent = 'ยังไม่เชื่อมต่อ (Local Cache Active)';
+            }
+        }
+
+        async function syncNowWithDrive() {
+            if (!googleAccessToken) {
+                connectGoogleDrive();
+                return;
+            }
+            try {
+                showToast('กำลังซิงก์ข้อมูลกับ Google Drive...');
+                const existingFile = await findDriveFile();
+                if (existingFile) {
+                    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`, {
+                        headers: { Authorization: `Bearer ${googleAccessToken}` }
+                    });
+                    if (res.status === 401) {
+                        googleAccessToken = null;
+                        localStorage.removeItem(GDRIVE_TOKEN_KEY);
+                        updateDriveConnectedUI(false);
+                        showToast('เซสชันหมดอายุ กดเชื่อมต่อ Drive ใหม่อีกครั้ง', 'error');
+                        return;
+                    }
+                    if (res.ok) {
+                        const remoteData = await res.json();
+                        if (remoteData.workoutHistory && remoteData.workoutHistory.length > workoutHistory.length) {
+                            masterPrograms = remoteData.masterPrograms || masterPrograms;
+                            workoutHistory = remoteData.workoutHistory;
+                            localStorage.setItem(MASTER_KEY, JSON.stringify(masterPrograms));
+                            localStorage.setItem(HISTORY_KEY, JSON.stringify(workoutHistory));
+                            selectActiveSplit(activeSplitId);
+                        }
+                    }
+                }
+                await pushToGoogleDrive(false);
+                showToast('ซิงก์ Google Drive สำเร็จสมบูรณ์!');
+            } catch (e) {
+                console.error(e);
+                showToast('ซิงก์ไม่สำเร็จ กรุณาลองเชื่อมต่อใหม่', 'error');
+            }
+        }
+
+        async function findDriveFile() {
+            const q = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+                headers: { Authorization: `Bearer ${googleAccessToken}` }
+            });
+            if (res.status === 401) {
+                googleAccessToken = null;
+                localStorage.removeItem(GDRIVE_TOKEN_KEY);
+                updateDriveConnectedUI(false);
+                throw new Error('Token expired');
+            }
+            const data = await res.json();
+            return (data.files && data.files.length > 0) ? data.files[0] : null;
+        }
+
+        async function pushToGoogleDrive(silent = true) {
+            if (!googleAccessToken) return;
+            const payload = JSON.stringify({
+                updatedAt: new Date().toISOString(),
+                owner: 'pukbob',
+                masterPrograms,
+                workoutHistory
+            }, null, 2);
+
+            const existing = await findDriveFile();
+            const metadata = { name: GDRIVE_FILE_NAME, mimeType: 'application/json' };
+            const form = new FormData();
+            form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+            form.append('file', new Blob([payload], { type: 'application/json' }));
+
+            const url = existing
+                ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
+                : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+
+            await fetch(url, {
+                method: existing ? 'PATCH' : 'POST',
+                headers: { Authorization: `Bearer ${googleAccessToken}` },
+                body: form
+            });
+
+            if (!silent) updateDriveConnectedUI(true);
+        }
+
+        function exportAllDataJSON() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                owner: 'pukbob',
+                masterPrograms,
+                workoutHistory
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pukbob_workout_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์สำรอง JSON เรียบร้อย');
+        }
+
+        function importAllDataJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.masterPrograms && Array.isArray(parsed.masterPrograms)) {
+                        masterPrograms = parsed.masterPrograms;
+                    }
+                    if (parsed.workoutHistory && Array.isArray(parsed.workoutHistory)) {
+                        workoutHistory = parsed.workoutHistory;
+                    }
+                    recalculateAllPerformanceScores();
+                    persistAllLocal();
+                    selectActiveSplit(masterPrograms[0]?.id || 'PUSH_A');
+                    renderMasterEditorTabs();
+                    renderMasterEditorContent();
+                    showToast('นำเข้าข้อมูล JSON สำเร็จ!');
+                } catch (err) {
+                    showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // =========================================================================
+        // 12. UI HELPERS (TOAST & CUSTOM CONFIRM MODAL)
+        // =========================================================================
+        let toastTimeout = null;
+        function showToast(msg, type = 'success') {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2600);
+        }
+
+        function showConfirmModal(title, desc, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmDesc').textContent = desc;
+            const okBtn = document.getElementById('confirmOkBtn');
+            okBtn.onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function escapeJsStr(str) {
+            return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+</html>
