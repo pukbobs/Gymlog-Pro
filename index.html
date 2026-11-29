@@ -1266,6 +1266,1140 @@
         }
 
         // =========================================================================
+        // 4. NAVIGATION TABS
+        // =========================================================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`panel-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.bottom-tab-btn').forEach(btn => {
+                btn.classList.remove('text-ios-blue', 'dark:text-ios-blueDark');
+                btn.classList.add('text-gray-400');
+            });
+            const activeBtn = document.getElementById(`tabBtn-${tabName}`);
+            activeBtn.classList.remove('text-gray-400');
+            activeBtn.classList.add('text-ios-blue', 'dark:text-ios-blueDark');
+
+            if (tabName === 'analytics') {
+                populateAnalyticsFilterOptions();
+                renderAnalyticsDashboard();
+            } else if (tabName === 'master') {
+                renderMasterEditorTabs();
+                renderMasterEditorContent();
+            }
+        }
+
+        // =========================================================================
+        // 5. ACTIVE WORKOUT SESSION LOGIC
+        // =========================================================================
+        function selectActiveSplit(splitId) {
+            activeSplitId = splitId;
+            renderSplitSelectorGrid();
+
+            const prog = masterPrograms.find(p => p.id === splitId);
+            if (!prog) return;
+
+            const remBanner = document.getElementById('sessionReminderBanner');
+            if (prog.reminder && prog.reminder.trim() !== '') {
+                document.getElementById('sessionReminderText').textContent = prog.reminder;
+                remBanner.classList.remove('hidden');
+            } else {
+                remBanner.classList.add('hidden');
+            }
+
+            activeSessionExercises = prog.exercises.map(ex => {
+                const prevSets = getLatestExerciseSetsFromHistory(ex.name, ex.baselineSets);
+                const sets = [];
+
+                for (let w = 0; w < (ex.warmupCount || 0); w++) {
+                    const refW = prevSets[0]?.weight ? Math.round(prevSets[0].weight * (w === 0 ? 0.5 : 0.75) * 2) / 2 : '';
+                    sets.push({
+                        type: 'warmup',
+                        weight: refW,
+                        reps: w === 0 ? 10 : 6,
+                        prevText: 'Warm-up',
+                        completed: false
+                    });
+                }
+
+                const mainCount = Math.max(1, prevSets.length || 3);
+                for (let m = 0; m < mainCount; m++) {
+                    const prev = prevSets[m] || prevSets[prevSets.length - 1] || { weight: '', reps: '' };
+                    sets.push({
+                        type: 'main',
+                        weight: prev.weight !== '' ? prev.weight : '',
+                        reps: prev.reps !== '' ? prev.reps : '',
+                        prevText: (prev.weight !== '' && prev.reps !== '') ? `${prev.weight}kg × ${prev.reps}` : '-',
+                        completed: false
+                    });
+                }
+
+                return {
+                    masterExId: ex.id,
+                    name: ex.name,
+                    backupName: ex.backupName || '',
+                    type: ex.type || 'compound',
+                    perSide: !!ex.perSide,
+                    loadNote: ex.loadNote || '',
+                    rir: ex.rir || '',
+                    swappedFrom: null,
+                    sets: sets
+                };
+            });
+
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function getLatestExerciseSetsFromHistory(exerciseName, fallbackSets) {
+            const target = exerciseName.trim().toLowerCase();
+            for (const entry of workoutHistory) {
+                const found = entry.exercises.find(e => e.name.trim().toLowerCase() === target);
+                if (found && found.sets && found.sets.length > 0) {
+                    const mainOnly = found.sets.filter(s => s.type === 'main');
+                    if (mainOnly.length > 0) return mainOnly;
+                }
+            }
+            return fallbackSets || [];
+        }
+
+        function renderSplitSelectorGrid() {
+            const container = document.getElementById('splitSelectorGrid');
+            container.innerHTML = masterPrograms.map(prog => {
+                const isSelected = prog.id === activeSplitId;
+                return `
+                    <button type="button" onclick="selectActiveSplit('${prog.id}')"
+                        class="p-3 rounded-2xl text-left transition active:scale-[0.98] border ${
+                            isSelected
+                                ? 'bg-ios-blue dark:bg-ios-blueDark text-white border-transparent shadow-md shadow-ios-blue/20'
+                                : 'bg-ios-cardLight dark:bg-ios-cardDark text-gray-800 dark:text-gray-200 border-ios-borderLight/60 dark:border-ios-borderDark/60'
+                        }">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                isSelected ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-ios-cardDarkElevated text-gray-500 dark:text-gray-400'
+                            }">Master</span>
+                            <span class="text-[10px] ${isSelected ? 'text-white/80' : 'text-gray-400'}">${prog.exercises.length} ท่า</span>
+                        </div>
+                        <div class="font-extrabold text-sm truncate">${escapeHtml(prog.sessionName || prog.shortName)}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderActiveExercises() {
+            const container = document.getElementById('activeExercisesContainer');
+            container.innerHTML = activeSessionExercises.map((ex, exIdx) => {
+                const restSec = ex.type === 'compound' ? 120 : 90;
+                const typeLabel = ex.type === 'compound' ? 'Compound • 120s' : 'Isolation • 90s';
+
+                let mainCounter = 0;
+                let warmCounter = 0;
+
+                const setsHtml = ex.sets.map((s, sIdx) => {
+                    const isWarm = s.type === 'warmup';
+                    if (isWarm) warmCounter++; else mainCounter++;
+                    const setBadge = isWarm ? `W${warmCounter}` : `${mainCounter}`;
+
+                    return `
+                        <div class="grid grid-cols-12 gap-1.5 items-center py-1.5 px-2 rounded-xl transition ${
+                            s.completed
+                                ? 'bg-ios-green/12 dark:bg-ios-green/15'
+                                : isWarm ? 'bg-amber-500/8 dark:bg-amber-500/10' : 'bg-gray-50 dark:bg-ios-cardDarkElevated/60'
+                        }">
+                            <div class="col-span-2 flex items-center space-x-1">
+                                <span class="w-6 h-6 rounded-lg text-[11px] font-extrabold flex items-center justify-center ${
+                                    isWarm
+                                        ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
+                                }">${setBadge}</span>
+                                <button type="button" onclick="removeSetFromActiveEx(${exIdx}, ${sIdx})" class="text-gray-400 hover:text-ios-red text-[10px] px-1">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            <div class="col-span-3 text-[11px] text-gray-400 font-medium truncate text-center">
+                                ${escapeHtml(s.prevText)}
+                            </div>
+
+                            <div class="col-span-3">
+                                <input type="number" step="0.1" inputmode="decimal" value="${s.weight}" placeholder="kg"
+                                    onchange="updateActiveSetField(${exIdx}, ${sIdx}, 'weight', this.value)"
+                                    class="w-full bg-white dark:bg-ios-cardDark text-center font-bold text-sm py-1.5 rounded-lg border border-ios-borderLight dark:border-ios-borderDark outline-none focus:border-ios-blue">
+                            </div>
+
+                            <div class="col-span-2">
+                                <input type="number" inputmode="numeric" value="${s.reps}" placeholder="reps"
+                                    onchange="updateActiveSetField(${exIdx}, ${sIdx}, 'reps', this.value)"
+                                    class="w-full bg-white dark:bg-ios-cardDark text-center font-bold text-sm py-1.5 rounded-lg border border-ios-borderLight dark:border-ios-borderDark outline-none focus:border-ios-blue">
+                            </div>
+
+                            <div class="col-span-2 flex justify-end">
+                                <button type="button" onclick="toggleActiveSetDone(${exIdx}, ${sIdx})"
+                                    class="w-9 h-9 rounded-xl flex items-center justify-center font-bold transition active:scale-90 ${
+                                        s.completed
+                                            ? 'bg-ios-green text-white shadow-sm'
+                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-400'
+                                    }">
+                                    <i class="fa-solid fa-check text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-4 shadow-sm border border-ios-borderLight/60 dark:border-ios-borderDark/60 space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                                        ex.type === 'compound'
+                                            ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
+                                            : 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                                    }">${typeLabel}</span>
+                                    ${ex.perSide ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-500 dark:text-indigo-300">/side (×2)</span>` : ''}
+                                    ${ex.rir ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-500 dark:text-rose-300">RIR ${escapeHtml(ex.rir)}</span>` : ''}
+                                </div>
+                                <h3 class="font-extrabold text-base text-gray-900 dark:text-white leading-snug">${exIdx + 1}. ${escapeHtml(ex.name)}</h3>
+                                ${ex.loadNote ? `<p class="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-0.5"><i class="fa-solid fa-tag mr-1"></i>${escapeHtml(ex.loadNote)}</p>` : ''}
+                                ${ex.swappedFrom ? `<p class="text-[11px] text-ios-orange font-semibold mt-0.5"><i class="fa-solid fa-rotate mr-1"></i>สลับมาจาก: ${escapeHtml(ex.swappedFrom)}</p>` : ''}
+                            </div>
+
+                            <button type="button" onclick="openSwapModal(${exIdx})" title="เครื่องไม่ว่าง / สลับท่า"
+                                class="px-2.5 py-1.5 rounded-xl bg-ios-orange/15 text-ios-orange text-xs font-bold flex items-center space-x-1 shrink-0 active:scale-95 transition">
+                                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                                <span>สลับท่า</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-12 gap-1.5 px-2 text-[10px] font-bold uppercase text-gray-400">
+                            <div class="col-span-2">Set</div>
+                            <div class="col-span-3 text-center">Prev</div>
+                            <div class="col-span-3 text-center">น้ำหนัก (kg)</div>
+                            <div class="col-span-2 text-center">ครั้ง</div>
+                            <div class="col-span-2 text-right">Done</div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            ${setsHtml}
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1 border-t border-ios-borderLight/50 dark:border-ios-borderDark/50">
+                            <div class="flex items-center space-x-2">
+                                <button type="button" onclick="addSetToActiveEx(${exIdx}, 'warmup')" class="px-2.5 py-1 rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400 text-[11px] font-bold active:scale-95 transition">
+                                    + Warm-up
+                                </button>
+                                <button type="button" onclick="addSetToActiveEx(${exIdx}, 'main')" class="px-2.5 py-1 rounded-lg bg-ios-blue/12 dark:bg-ios-blueDark/20 text-ios-blue dark:text-ios-blueDark text-[11px] font-bold active:scale-95 transition">
+                                    + Main Set
+                                </button>
+                            </div>
+                            <button type="button" onclick="startRestTimer(${restSec}, '${escapeJsStr(ex.name)}')" class="text-[11px] font-bold text-gray-400 hover:text-ios-blue flex items-center space-x-1">
+                                <i class="fa-solid fa-stopwatch"></i>
+                                <span>พัก ${restSec}s</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateActiveSetField(exIdx, sIdx, field, val) {
+            const num = val === '' ? '' : parseFloat(val);
+            activeSessionExercises[exIdx].sets[sIdx][field] = isNaN(num) ? '' : num;
+            updateLiveSessionStats();
+        }
+
+        function toggleActiveSetDone(exIdx, sIdx) {
+            const setObj = activeSessionExercises[exIdx].sets[sIdx];
+            setObj.completed = !setObj.completed;
+
+            if (setObj.completed) {
+                const ex = activeSessionExercises[exIdx];
+                const defaultSec = ex.type === 'compound' ? 120 : 90;
+                startRestTimer(defaultSec, ex.name);
+            }
+
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function addSetToActiveEx(exIdx, setType) {
+            const ex = activeSessionExercises[exIdx];
+            const sameTypeSets = ex.sets.filter(s => s.type === setType);
+            const last = sameTypeSets[sameTypeSets.length - 1];
+            ex.sets.push({
+                type: setType,
+                weight: last ? last.weight : '',
+                reps: last ? last.reps : (setType === 'warmup' ? 8 : 10),
+                prevText: setType === 'warmup' ? 'Warm-up' : '-',
+                completed: false
+            });
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function removeSetFromActiveEx(exIdx, sIdx) {
+            if (activeSessionExercises[exIdx].sets.length <= 1) return;
+            activeSessionExercises[exIdx].sets.splice(sIdx, 1);
+            renderActiveExercises();
+            updateLiveSessionStats();
+        }
+
+        function updateLiveSessionStats() {
+            let vol = 0;
+            let totalMain = 0;
+            let doneMain = 0;
+
+            activeSessionExercises.forEach(ex => {
+                const sideMultiplier = ex.perSide ? 2 : 1;
+                ex.sets.forEach(s => {
+                    if (s.type === 'main') {
+                        totalMain++;
+                        if (s.completed) {
+                            doneMain++;
+                            const w = parseFloat(s.weight) || 0;
+                            const r = parseInt(s.reps) || 0;
+                            vol += w * r * sideMultiplier;
+                        }
+                    }
+                });
+            });
+
+            document.getElementById('liveSessionVolume').textContent = `${Math.round(vol).toLocaleString()} kg`;
+            document.getElementById('liveCompletedSets').textContent = `${doneMain} / ${totalMain} เซต`;
+        }
+
+        // =========================================================================
+        // 6. SWAP EXERCISE ON-THE-FLY (MACHINE OCCUPIED)
+        // =========================================================================
+        function openSwapModal(exIdx) {
+            swappingExIndex = exIdx;
+            const ex = activeSessionExercises[exIdx];
+            document.getElementById('swapCurrentExTitle').textContent = ex.name;
+            document.getElementById('customSwapNameInput').value = '';
+            document.getElementById('swapUpdateMasterCheckbox').checked = false;
+
+            const backupWrap = document.getElementById('presetBackupWrap');
+            if (ex.backupName && ex.backupName.trim() !== '') {
+                document.getElementById('presetBackupNameDisplay').textContent = ex.backupName;
+                backupWrap.classList.remove('hidden');
+            } else {
+                backupWrap.classList.add('hidden');
+            }
+
+            document.getElementById('swapExerciseModal').classList.remove('hidden');
+        }
+
+        function closeSwapModal() {
+            document.getElementById('swapExerciseModal').classList.add('hidden');
+            swappingExIndex = null;
+        }
+
+        function applyPresetBackup() {
+            if (swappingExIndex === null) return;
+            const ex = activeSessionExercises[swappingExIndex];
+            if (!ex.backupName) return;
+            executeExerciseSwap(ex.backupName);
+        }
+
+        function confirmCustomSwap() {
+            const customName = document.getElementById('customSwapNameInput').value.trim();
+            if (!customName) {
+                showToast('กรุณาพิมพ์ชื่อท่าใหม่ หรือกดเลือกท่าสำรองด้านบน', 'error');
+                return;
+            }
+            executeExerciseSwap(customName);
+        }
+
+        function executeExerciseSwap(newName) {
+            if (swappingExIndex === null) return;
+            const ex = activeSessionExercises[swappingExIndex];
+            const oldName = ex.name;
+            const updateMaster = document.getElementById('swapUpdateMasterCheckbox').checked;
+
+            ex.swappedFrom = oldName;
+            ex.name = newName;
+            if (ex.backupName === newName) {
+                ex.backupName = oldName;
+            }
+
+            const histSets = getLatestExerciseSetsFromHistory(newName, []);
+            if (histSets.length > 0) {
+                let mIdx = 0;
+                ex.sets.forEach(s => {
+                    if (s.type === 'main') {
+                        const ref = histSets[mIdx] || histSets[histSets.length - 1];
+                        s.weight = ref.weight;
+                        s.reps = ref.reps;
+                        s.prevText = `${ref.weight}kg × ${ref.reps}`;
+                        mIdx++;
+                    }
+                });
+            }
+
+            if (updateMaster && ex.masterExId) {
+                const prog = masterPrograms.find(p => p.id === activeSplitId);
+                const mEx = prog?.exercises.find(item => item.id === ex.masterExId);
+                if (mEx) {
+                    mEx.backupName = mEx.name;
+                    mEx.name = newName;
+                    persistAllLocal();
+                }
+            }
+
+            closeSwapModal();
+            renderActiveExercises();
+            showToast(`สลับเป็น "${newName}" เรียบร้อย`);
+        }
+
+        // Add Extra Exercise Modal
+        function openAddExtraExerciseModal() {
+            document.getElementById('extraExName').value = '';
+            document.getElementById('addExtraExModal').classList.remove('hidden');
+        }
+        function closeAddExtraExModal() {
+            document.getElementById('addExtraExModal').classList.add('hidden');
+        }
+        function confirmAddExtraExercise() {
+            const name = document.getElementById('extraExName').value.trim();
+            if (!name) return;
+            const type = document.getElementById('extraExType').value;
+            const perSide = document.getElementById('extraExPerSide').value === 'true';
+
+            activeSessionExercises.push({
+                masterExId: null,
+                name,
+                backupName: '',
+                type,
+                perSide,
+                loadNote: '',
+                rir: '1',
+                swappedFrom: null,
+                sets: [
+                    { type: 'main', weight: '', reps: '', prevText: '-', completed: false },
+                    { type: 'main', weight: '', reps: '', prevText: '-', completed: false },
+                    { type: 'main', weight: '', reps: '', prevText: '-', completed: false }
+                ]
+            });
+
+            closeAddExtraExModal();
+            renderActiveExercises();
+            updateLiveSessionStats();
+            showToast(`เพิ่มท่า ${name} แล้ว`);
+        }
+
+        // =========================================================================
+        // 7. REST TIMER (±15 SECONDS & WEB AUDIO BEEP)
+        // =========================================================================
+        function startRestTimer(seconds, label = 'Rest') {
+            clearInterval(timerInterval);
+            timerSecondsLeft = Math.max(5, seconds);
+            timerPaused = false;
+
+            document.getElementById('timerTargetBadge').textContent = label;
+            document.getElementById('timerPauseBtn').innerHTML = '<i class="fa-solid fa-pause text-xs"></i>';
+            document.getElementById('restTimerBanner').classList.remove('hidden');
+            updateTimerUI();
+
+            timerInterval = setInterval(() => {
+                if (!timerPaused) {
+                    timerSecondsLeft--;
+                    updateTimerUI();
+                    if (timerSecondsLeft <= 0) {
+                        clearInterval(timerInterval);
+                        playTimerBeep();
+                        if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+                        showToast('หมดเวลาพัก! ลุยเซตต่อไปได้เลย');
+                    }
+                }
+            }, 1000);
+        }
+
+        function adjustRestTimer(deltaSeconds) {
+            timerSecondsLeft = Math.max(0, timerSecondsLeft + deltaSeconds);
+            updateTimerUI();
+        }
+
+        function togglePauseTimer() {
+            timerPaused = !timerPaused;
+            document.getElementById('timerPauseBtn').innerHTML = timerPaused
+                ? '<i class="fa-solid fa-play text-xs"></i>'
+                : '<i class="fa-solid fa-pause text-xs"></i>';
+        }
+
+        function stopAndHideTimer() {
+            clearInterval(timerInterval);
+            document.getElementById('restTimerBanner').classList.add('hidden');
+        }
+
+        function updateTimerUI() {
+            const m = Math.floor(timerSecondsLeft / 60);
+            const s = timerSecondsLeft % 60;
+            const display = document.getElementById('timerDisplay');
+            display.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            if (timerSecondsLeft <= 10 && timerSecondsLeft > 0) {
+                display.classList.remove('text-ios-green');
+                display.classList.add('text-ios-orange');
+            } else {
+                display.classList.remove('text-ios-orange');
+                display.classList.add('text-ios-green');
+            }
+        }
+
+        function playTimerBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                [0, 0.22].forEach(offset => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.frequency.value = 880;
+                    gain.gain.setValueAtTime(0.25, ctx.currentTime + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+                    osc.start(ctx.currentTime + offset);
+                    osc.stop(ctx.currentTime + offset + 0.18);
+                });
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 8. FINISH SESSION & PERFORMANCE SCORE ENGINE
+        // =========================================================================
+        function computeSessionVolume(exercises) {
+            let total = 0;
+            exercises.forEach(ex => {
+                const mult = ex.perSide ? 2 : 1;
+                ex.sets.forEach(s => {
+                    if (s.type === 'main' && s.completed) {
+                        total += (parseFloat(s.weight) || 0) * (parseInt(s.reps) || 0) * mult;
+                    }
+                });
+            });
+            return Math.round(total * 10) / 10;
+        }
+
+        function computeExerciseBestE1RM(ex) {
+            let best = 0;
+            const mult = ex.perSide ? 2 : 1;
+            ex.sets.forEach(s => {
+                if (s.type === 'main' && s.completed) {
+                    const w = (parseFloat(s.weight) || 0) * mult;
+                    const r = parseInt(s.reps) || 0;
+                    if (w > 0 && r > 0) {
+                        const e1rm = w * (1 + r / 30);
+                        if (e1rm > best) best = e1rm;
+                    }
+                }
+            });
+            return best;
+        }
+
+        function computeSessionPerformanceScore(splitId, currentExercises, currentVolume, targetDateStr = null) {
+            const prevSameSplit = workoutHistory.find(h => {
+                if (h.splitId !== splitId) return false;
+                if (targetDateStr && h.date > targetDateStr) return false;
+                return true;
+            });
+
+            if (!prevSameSplit) {
+                return { score: 100.0, deltaPercent: 0 };
+            }
+
+            const prevVol = prevSameSplit.totalVolume || 1;
+            const volRatio = currentVolume / prevVol;
+
+            let strengthRatios = [];
+            currentExercises.forEach(curEx => {
+                const curBest = computeExerciseBestE1RM(curEx);
+                if (curBest <= 0) return;
+                const prevEx = prevSameSplit.exercises.find(pe => pe.name.trim().toLowerCase() === curEx.name.trim().toLowerCase());
+                if (prevEx) {
+                    const prevBest = computeExerciseBestE1RM(prevEx);
+                    if (prevBest > 0) {
+                        strengthRatios.push(curBest / prevBest);
+                    }
+                }
+            });
+
+            const avgStrengthRatio = strengthRatios.length > 0
+                ? strengthRatios.reduce((a, b) => a + b, 0) / strengthRatios.length
+                : volRatio;
+
+            const combinedRatio = (avgStrengthRatio * 0.6) + (volRatio * 0.4);
+            const score = Math.round(combinedRatio * 1000) / 10;
+            const deltaPercent = Math.round((combinedRatio - 1) * 1000) / 10;
+            return { score, deltaPercent };
+        }
+
+        function recalculateAllPerformanceScores() {
+            const chrono = [...workoutHistory].sort((a, b) => new Date(a.date) - new Date(b.date));
+            const lastBySplit = {};
+
+            chrono.forEach(entry => {
+                entry.dayLabel = getDayMetadataFromISO(entry.date).fullBadge;
+                const prev = lastBySplit[entry.splitId];
+                if (!prev) {
+                    entry.performanceScore = 100.0;
+                    entry.deltaPercent = 0;
+                } else {
+                    const prevVol = prev.totalVolume || 1;
+                    const volRatio = entry.totalVolume / prevVol;
+                    let strengthRatios = [];
+                    entry.exercises.forEach(curEx => {
+                        const curBest = computeExerciseBestE1RM(curEx);
+                        if (curBest <= 0) return;
+                        const prevEx = prev.exercises.find(pe => pe.name.trim().toLowerCase() === curEx.name.trim().toLowerCase());
+                        if (prevEx) {
+                            const prevBest = computeExerciseBestE1RM(prevEx);
+                            if (prevBest > 0) strengthRatios.push(curBest / prevBest);
+                        }
+                    });
+                    const avgStrengthRatio = strengthRatios.length > 0
+                        ? strengthRatios.reduce((a, b) => a + b, 0) / strengthRatios.length
+                        : volRatio;
+                    const combinedRatio = (avgStrengthRatio * 0.6) + (volRatio * 0.4);
+                    entry.performanceScore = Math.round(combinedRatio * 1000) / 10;
+                    entry.deltaPercent = Math.round((combinedRatio - 1) * 1000) / 10;
+                }
+                lastBySplit[entry.splitId] = entry;
+            });
+
+            workoutHistory = chrono.sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function finishAndSaveSession() {
+            const cleanedExercises = activeSessionExercises.map(ex => ({
+                name: ex.name,
+                type: ex.type,
+                perSide: ex.perSide,
+                sets: ex.sets
+                    .filter(s => s.completed && (parseFloat(s.weight) > 0 || parseInt(s.reps) > 0))
+                    .map(s => ({
+                        type: s.type,
+                        weight: parseFloat(s.weight) || 0,
+                        reps: parseInt(s.reps) || 0,
+                        completed: true
+                    }))
+            })).filter(ex => ex.sets.length > 0);
+
+            if (cleanedExercises.length === 0) {
+                showToast('กรุณาติ๊ก Done อย่างน้อย 1 เซตก่อนบันทึกครับ', 'error');
+                return;
+            }
+
+            const prog = masterPrograms.find(p => p.id === activeSplitId);
+            const dateStr = document.getElementById('sessionDateInput').value || new Date().toISOString().slice(0, 10);
+            const notes = document.getElementById('sessionNotesInput').value.trim();
+            const totalVolume = computeSessionVolume(cleanedExercises);
+            const { score, deltaPercent } = computeSessionPerformanceScore(activeSplitId, cleanedExercises, totalVolume, dateStr);
+
+            const newRecord = {
+                id: 'sess_' + Date.now(),
+                splitId: activeSplitId,
+                splitTitle: prog ? prog.title : activeSplitId,
+                date: dateStr,
+                dayLabel: getDayMetadataFromISO(dateStr).fullBadge,
+                notes,
+                exercises: cleanedExercises,
+                totalVolume,
+                performanceScore: score,
+                deltaPercent
+            };
+
+            workoutHistory.unshift(newRecord);
+            recalculateAllPerformanceScores();
+            persistAllLocal();
+            stopAndHideTimer();
+            document.getElementById('sessionNotesInput').value = '';
+
+            const sign = deltaPercent >= 0 ? '+' : '';
+            showToast(`บันทึกสำเร็จ! Score ${score}% (${sign}${deltaPercent}%)`);
+            switchTab('analytics');
+            selectActiveSplit(activeSplitId);
+        }
+
+        // =========================================================================
+        // 9. MASTER PROGRAM EDITOR
+        // =========================================================================
+        function renderMasterEditorTabs() {
+            const container = document.getElementById('masterEditorTabs');
+            container.innerHTML = masterPrograms.map(prog => {
+                const active = prog.id === editingMasterSplitId;
+                return `
+                    <button type="button" onclick="selectMasterEditorSplit('${prog.id}')"
+                        class="px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                            active
+                                ? 'bg-ios-blue dark:bg-ios-blueDark text-white shadow-sm'
+                                : 'bg-ios-cardLight dark:bg-ios-cardDark text-gray-500 dark:text-gray-400 border border-ios-borderLight/60 dark:border-ios-borderDark/60'
+                        }">
+                        ${escapeHtml(prog.sessionName || prog.shortName)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectMasterEditorSplit(splitId) {
+            editingMasterSplitId = splitId;
+            renderMasterEditorTabs();
+            renderMasterEditorContent();
+        }
+
+        function renderMasterEditorContent() {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            const container = document.getElementById('masterEditorContent');
+            if (!prog) return;
+
+            const listHtml = prog.exercises.map((ex, idx) => `
+                <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex items-center flex-wrap gap-1.5">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-ios-cardDarkElevated text-gray-600 dark:text-gray-300">
+                                W:${ex.warmupCount} | Main:${ex.baselineSets.length}
+                            </span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${
+                                ex.type === 'compound' ? 'bg-purple-500/15 text-purple-500' : 'bg-sky-500/15 text-sky-500'
+                            }">
+                                ${ex.type === 'compound' ? 'Compound 120s' : 'Isolation 90s'}
+                            </span>
+                            ${ex.rir ? `<span class="text-[10px] font-bold text-rose-500">RIR ${escapeHtml(ex.rir)}</span>` : ''}
+                        </div>
+                        <div class="font-bold text-sm truncate">${idx + 1}. ${escapeHtml(ex.name)}</div>
+                        <div class="text-[11px] text-gray-400 truncate">
+                            <i class="fa-solid fa-shield-halved mr-1 text-ios-blue"></i>สำรอง: ${escapeHtml(ex.backupName || 'ยังไม่ได้ตั้งค่า')}
+                        </div>
+                    </div>
+
+                    <div class="flex items-center space-x-1.5 shrink-0">
+                        <button type="button" onclick="openEditMasterExModal(${idx})" class="w-8 h-8 rounded-xl bg-ios-blue/12 text-ios-blue dark:text-ios-blueDark flex items-center justify-center active:scale-95">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteMasterExercise(${idx})" class="w-8 h-8 rounded-xl bg-ios-red/12 text-ios-red flex items-center justify-center active:scale-95">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-ios-blue/15 text-ios-blue dark:text-ios-blueDark">Master Template</span>
+                        <div class="font-extrabold text-sm text-gray-900 dark:text-white truncate mt-1">${escapeHtml(prog.sessionName || prog.title)}</div>
+                        ${prog.reminder ? `<p class="text-[11px] text-amber-500 truncate mt-0.5"><i class="fa-solid fa-bell mr-1"></i>${escapeHtml(prog.reminder)}</p>` : ''}
+                    </div>
+                    <button type="button" onclick="openEditMasterSessionModal()" class="px-3 py-2 rounded-xl bg-gray-100 dark:bg-ios-cardDarkElevated text-xs font-bold text-ios-blue dark:text-ios-blueDark flex items-center space-x-1.5 shrink-0 active:scale-95 transition">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>แก้ชื่อโปรแกรม</span>
+                    </button>
+                </div>
+                ${listHtml}
+                <button type="button" onclick="openEditMasterExModal(null)" class="w-full py-3 rounded-2xl border-2 border-dashed border-gray-300 dark:border-ios-borderDark text-xs font-bold text-gray-500 hover:border-ios-blue hover:text-ios-blue transition">
+                    + เพิ่มท่าใหม่ใน ${escapeHtml(prog.sessionName || prog.shortName)}
+                </button>
+            `;
+        }
+
+        function openEditMasterSessionModal() {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            if (!prog) return;
+            document.getElementById('mSessionNameInput').value = prog.sessionName || prog.title;
+            document.getElementById('mSessionReminderInput').value = prog.reminder || '';
+            document.getElementById('editMasterSessionModal').classList.remove('hidden');
+        }
+
+        function closeEditMasterSessionModal() {
+            document.getElementById('editMasterSessionModal').classList.add('hidden');
+        }
+
+        function saveMasterSessionEdit() {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            if (!prog) return;
+            const sessionName = document.getElementById('mSessionNameInput').value.trim();
+            const reminder = document.getElementById('mSessionReminderInput').value.trim();
+
+            if (!sessionName) {
+                showToast('กรุณาระบุชื่อโปรแกรม', 'error');
+                return;
+            }
+
+            prog.sessionName = sessionName;
+            prog.reminder = reminder;
+            syncProgramDisplayNames(prog);
+
+            persistAllLocal();
+            closeEditMasterSessionModal();
+            renderMasterEditorTabs();
+            renderMasterEditorContent();
+            renderSplitSelectorGrid();
+            if (activeSplitId === prog.id) {
+                selectActiveSplit(activeSplitId);
+            }
+            showToast(`อัปเดตโปรแกรม "${prog.title}" เรียบร้อย`);
+        }
+
+        function openEditMasterExModal(exIdx) {
+            editingMasterExIndex = exIdx;
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            const isNew = exIdx === null;
+            document.getElementById('editMasterModalTitle').textContent = isNew ? 'เพิ่มท่าใหม่ใน Master' : 'แก้ไขท่าใน Master';
+
+            if (isNew) {
+                document.getElementById('mExName').value = '';
+                document.getElementById('mExBackup').value = '';
+                document.getElementById('mExType').value = 'compound';
+                document.getElementById('mExPerSide').value = 'false';
+                document.getElementById('mExWarmupSets').value = 1;
+                document.getElementById('mExMainSets').value = 3;
+                document.getElementById('mExRir').value = '1';
+                document.getElementById('mExNote').value = '';
+            } else {
+                const ex = prog.exercises[exIdx];
+                document.getElementById('mExName').value = ex.name;
+                document.getElementById('mExBackup').value = ex.backupName || '';
+                document.getElementById('mExType').value = ex.type || 'compound';
+                document.getElementById('mExPerSide').value = ex.perSide ? 'true' : 'false';
+                document.getElementById('mExWarmupSets').value = ex.warmupCount || 0;
+                document.getElementById('mExMainSets').value = ex.baselineSets.length || 3;
+                document.getElementById('mExRir').value = ex.rir || '';
+                document.getElementById('mExNote').value = ex.loadNote || '';
+            }
+
+            document.getElementById('editMasterExModal').classList.remove('hidden');
+        }
+
+        function closeEditMasterExModal() {
+            document.getElementById('editMasterExModal').classList.add('hidden');
+        }
+
+        function saveMasterExerciseEdit() {
+            const name = document.getElementById('mExName').value.trim();
+            if (!name) {
+                showToast('กรุณากรอกชื่อท่า', 'error');
+                return;
+            }
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            const mainCount = Math.max(1, parseInt(document.getElementById('mExMainSets').value) || 3);
+            const warmupCount = Math.max(0, parseInt(document.getElementById('mExWarmupSets').value) || 0);
+
+            if (editingMasterExIndex === null) {
+                prog.exercises.push({
+                    id: 'custom_' + Date.now(),
+                    name,
+                    backupName: document.getElementById('mExBackup').value.trim(),
+                    type: document.getElementById('mExType').value,
+                    perSide: document.getElementById('mExPerSide').value === 'true',
+                    loadNote: document.getElementById('mExNote').value.trim(),
+                    rir: document.getElementById('mExRir').value.trim(),
+                    warmupCount,
+                    baselineSets: Array.from({ length: mainCount }, () => ({ weight: '', reps: 10 }))
+                });
+            } else {
+                const ex = prog.exercises[editingMasterExIndex];
+                ex.name = name;
+                ex.backupName = document.getElementById('mExBackup').value.trim();
+                ex.type = document.getElementById('mExType').value;
+                ex.perSide = document.getElementById('mExPerSide').value === 'true';
+                ex.warmupCount = warmupCount;
+                ex.rir = document.getElementById('mExRir').value.trim();
+                ex.loadNote = document.getElementById('mExNote').value.trim();
+
+                while (ex.baselineSets.length < mainCount) {
+                    const last = ex.baselineSets[ex.baselineSets.length - 1] || { weight: '', reps: 10 };
+                    ex.baselineSets.push({ ...last });
+                }
+                if (ex.baselineSets.length > mainCount) {
+                    ex.baselineSets = ex.baselineSets.slice(0, mainCount);
+                }
+            }
+
+            persistAllLocal();
+            closeEditMasterExModal();
+            renderMasterEditorContent();
+            if (activeSplitId === editingMasterSplitId) {
+                selectActiveSplit(activeSplitId);
+            }
+            showToast('บันทึกการตั้งค่า Master Program แล้ว');
+        }
+
+        function deleteMasterExercise(idx) {
+            const prog = masterPrograms.find(p => p.id === editingMasterSplitId);
+            showConfirmModal('ลบท่าออกจาก Master?', `ต้องการลบ "${prog.exercises[idx].name}" ออกจากตารางหลักใช่หรือไม่`, () => {
+                prog.exercises.splice(idx, 1);
+                persistAllLocal();
+                renderMasterEditorContent();
+                if (activeSplitId === editingMasterSplitId) selectActiveSplit(activeSplitId);
+                showToast('ลบท่าเรียบร้อย');
+            });
+        }
+
+        function confirmResetMasterToDefault() {
+            showConfirmModal('รีเซ็ตตาราง Master?', 'คืนค่าท่าและจำนวนเซตทั้งหมดกลับเป็นตารางเริ่มต้นของ pukbob (ไม่ลบประวัติการซ้อม)', () => {
+                masterPrograms = JSON.parse(JSON.stringify(DEFAULT_MASTER_PROGRAMS));
+                persistAllLocal();
+                renderMasterEditorTabs();
+                renderMasterEditorContent();
+                selectActiveSplit(activeSplitId);
+                showToast('รีเซ็ตตาราง Master เรียบร้อย');
+            });
+        }
+
+        // =========================================================================
+        // 10. PERFORMANCE SCORE & HISTORY ANALYTICS
+        // =========================================================================
+        function populateAnalyticsFilterOptions() {
+            const select = document.getElementById('analyticsSplitFilter');
+            const current = select.value;
+            select.innerHTML = `<option value="ALL">ทุกเซสชัน (All Splits)</option>` +
+                masterPrograms.map(p => `<option value="${p.id}">${escapeHtml(p.sessionName || p.shortName)}</option>`).join('');
+            if ([...select.options].some(o => o.value === current)) select.value = current;
+
+            const exDrop = document.getElementById('chartExerciseDropdown');
+            const exNames = new Set();
+            workoutHistory.forEach(h => h.exercises.forEach(e => exNames.add(e.name)));
+            exDrop.innerHTML = [...exNames].map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+        }
+
+        function setAnalyticsFilter(val) {
+            analyticsFilterSplit = val;
+            renderAnalyticsDashboard();
+        }
+
+        function renderAnalyticsDashboard() {
+            const filtered = analyticsFilterSplit === 'ALL'
+                ? workoutHistory
+                : workoutHistory.filter(h => h.splitId === analyticsFilterSplit);
+
+            const hero = document.getElementById('performanceHeroCard');
+            if (filtered.length === 0) {
+                hero.innerHTML = `<p class="text-sm text-gray-300">ยังไม่มีข้อมูลการฝึกในหมวดนี้</p>`;
+            } else {
+                const latest = filtered[0];
+                const score = latest.performanceScore ?? 100;
+                const delta = latest.deltaPercent ?? 0;
+                const isUp = delta > 0;
+                const isNeutral = delta === 0;
+
+                const statusBadge = isUp
+                    ? `<span class="px-2.5 py-1 rounded-full bg-ios-green/20 text-ios-green text-xs font-extrabold"><i class="fa-solid fa-arrow-trend-up mr-1"></i>Progressing (+${delta}%)</span>`
+                    : isNeutral
+                        ? `<span class="px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-extrabold">Baseline / Maintained (0%)</span>`
+                        : `<span class="px-2.5 py-1 rounded-full bg-ios-red/20 text-ios-red text-xs font-extrabold"><i class="fa-solid fa-arrow-trend-down mr-1"></i>Drop (${delta}%)</span>`;
+
+                const latestDayLabel = latest.dayLabel || getDayMetadataFromISO(latest.date).fullBadge;
+
+                hero.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Latest Performance Score</span>
+                            <div class="flex items-baseline space-x-2 mt-1">
+                                <span class="text-4xl font-extrabold tracking-tight">${score.toFixed(1)}</span>
+                                <span class="text-xs text-gray-400 font-semibold">/ 100 Baseline</span>
+                            </div>
+                        </div>
+                        ${statusBadge}
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs">
+                        <div>
+                            <span class="text-gray-400 block text-[11px]">เซสชันล่าสุด</span>
+                            <span class="font-bold text-white truncate block">${escapeHtml(latest.splitTitle)}</span>
+                            <span class="text-[10px] text-sky-300 font-semibold block mt-0.5">${escapeHtml(latestDayLabel)} (${latest.date})</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-gray-400 block text-[11px]">Main Set Volume</span>
+                            <span class="font-extrabold text-ios-green text-sm">${Math.round(latest.totalVolume).toLocaleString()} kg</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderAnalyticsChart();
+            renderHistoryLogsList(filtered);
+        }
+
+        function renderAnalyticsChart() {
+            const metric = document.getElementById('chartMetricSelect').value;
+            const exPickerWrap = document.getElementById('chartExercisePickerWrap');
+            if (metric === 'exercise') exPickerWrap.classList.remove('hidden');
+            else exPickerWrap.classList.add('hidden');
+
+            const filtered = (analyticsFilterSplit === 'ALL'
+                ? workoutHistory
+                : workoutHistory.filter(h => h.splitId === analyticsFilterSplit)
+            ).slice().reverse();
+
+            let labels = [];
+            let dataPoints = [];
+            let seriesLabel = '';
+
+            if (metric === 'exercise') {
+                const targetEx = document.getElementById('chartExerciseDropdown').value;
+                seriesLabel = `${targetEx} (Est. 1RM kg)`;
+                workoutHistory.slice().reverse().forEach(h => {
+                    const found = h.exercises.find(e => e.name === targetEx);
+                    if (found) {
+                        const e1rm = computeExerciseBestE1RM(found);
+                        if (e1rm > 0) {
+                            const dMeta = getDayMetadataFromISO(h.date);
+                            labels.push(`${h.date.slice(5)} (${dMeta.engShort})`);
+                            dataPoints.push(Math.round(e1rm * 10) / 10);
+                        }
+                    }
+                });
+            } else {
+                labels = filtered.map(h => {
+                    const dMeta = getDayMetadataFromISO(h.date);
+                    return `${h.date.slice(5)} (${dMeta.engShort})`;
+                });
+                if (metric === 'score') {
+                    seriesLabel = 'Performance Score (%)';
+                    dataPoints = filtered.map(h => h.performanceScore ?? 100);
+                } else {
+                    seriesLabel = 'Main Set Volume (kg)';
+                    dataPoints = filtered.map(h => h.totalVolume);
+                }
+            }
+
+            const ctx = document.getElementById('analyticsChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            const isDark = document.documentElement.classList.contains('dark');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: seriesLabel,
+                        data: dataPoints,
+                        borderColor: '#0A84FF',
+                        backgroundColor: 'rgba(10, 132, 255, 0.15)',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#0A84FF',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: { color: isDark ? '#D1D5DB' : '#374151', font: { size: 11, weight: 'bold' } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: isDark ? '#9CA3AF' : '#6B7280', font: { size: 10 } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            ticks: { color: isDark ? '#9CA3AF' : '#6B7280', font: { size: 10 } },
+                            grid: { color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderHistoryLogsList(list) {
+            const container = document.getElementById('historyLogsContainer');
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-gray-400">ยังไม่มีประวัติการซ้อม</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(item => {
+                const delta = item.deltaPercent ?? 0;
+                const badgeClass = delta > 0
+                    ? 'bg-ios-green/15 text-ios-green'
+                    : delta < 0
+                        ? 'bg-ios-red/15 text-ios-red'
+                        : 'bg-gray-200 dark:bg-ios-cardDarkElevated text-gray-500';
+                const sign = delta > 0 ? '+' : '';
+                const dMeta = getDayMetadataFromISO(item.date);
+
+                return `
+                    <div onclick="openHistoryDetailModal('${item.id}')" class="bg-ios-cardLight dark:bg-ios-cardDark rounded-2xl p-3.5 border border-ios-borderLight/60 dark:border-ios-borderDark/60 flex items-center justify-between cursor-pointer active:scale-[0.99] transition">
+                        <div class="min-w-0">
+                            <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-ios-blue/15 text-ios-blue dark:text-ios-blueDark">${escapeHtml(dMeta.fullBadge)}</span>
+                                <span class="text-xs font-bold text-gray-500 dark:text-gray-400">${escapeHtml(dMeta.formattedDate)}</span>
+                                ${item.isBaseline ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-500">Baseline</span>` : ''}
+                            </div>
+                            <div class="font-bold text-sm truncate">${escapeHtml(item.splitTitle)}</div>
+                            <div class="text-[11px] text-gray-400 mt-0.5">
+                                Volume: <strong class="text-gray-700 dark:text-gray-200">${Math.round(item.totalVolume).toLocaleString()} kg</strong> • ${item.exercises.length} ท่า
+                            </div>
+                        </div>
+
+                        <div class="text-right shrink-0 ml-2">
+                            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${badgeClass}">
+                                ${sign}${delta}%
+                            </span>
+                            <div class="text-[10px] text-gray-400 mt-1">Score ${item.performanceScore ?? 100}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function previewHistoryModalDateDay(isoDateStr) {
+            const dMeta = getDayMetadataFromISO(isoDateStr);
+            document.getElementById('hDetailDerivedDayBadge').textContent = dMeta.fullBadge || '-';
+        }
+
+        function openHistoryDetailModal(id) {
+            const item = workoutHistory.find(h => h.id === id);
+            if (!item) return;
+
+            document.getElementById('hDetailTitle').textContent = item.splitTitle;
+            document.getElementById('hDetailMeta').textContent = `Volume: ${Math.round(item.totalVolume).toLocaleString()} kg • Score: ${item.performanceScore ?? 100}`;
+            document.getElementById('hDetailDateInput').value = item.date;
+            previewHistoryModalDateDay(item.date);
+
+            document.getElementById('hDetailSaveDateBtn').onclick = () => {
+                const newDate = document.getElementById('hDetailDateInput').value;
+                if (!newDate) return;
+                item.date = newDate;
+                item.dayLabel = getDayMetadataFromISO(newDate).fullBadge;
+                recalculateAllPerformanceScores();
+                persistAllLocal();
+                renderAnalyticsDashboard();
+                openHistoryDetailModal(id);
+                showToast(`อัปเดตวันที่เป็น ${item.dayLabel} (${newDate}) แล้ว`);
+            };
+
+            document.getElementById('hDetailBody').innerHTML = item.exercises.map(ex => {
+                const setsText = ex.sets.map(s => `${s.weight}kg×${s.reps}`).join(', ');
+                return `
+                    <div class="bg-gray-50 dark:bg-ios-cardDarkElevated p-3 rounded-xl">
+                        <div class="font-bold text-xs">${escapeHtml(ex.name)} ${ex.perSide ? '<span class="text-indigo-400">(/side)</span>' : ''}</div>
+                        <div class="text-xs text-gray-500 dark:text-gray-300 mt-1 font-mono">${setsText}</div>
+                    </div>
+                `;
+            }).join('') + (item.notes ? `<p class="text-xs text-gray-400 italic">โน้ต: ${escapeHtml(item.notes)}</p>` : '');
+
+            document.getElementById('hDetailDeleteBtn').onclick = () => {
+                showConfirmModal('ลบประวัติเซสชันนี้?', 'ข้อมูลเซสชันนี้จะถูกลบออกถาวร', () => {
+                    workoutHistory = workoutHistory.filter(h => h.id !== id);
+                    recalculateAllPerformanceScores();
+                    persistAllLocal();
+                    closeHistoryDetailModal();
+                    renderAnalyticsDashboard();
+                    showToast('ลบประวัติเรียบร้อย');
+                });
+            };
+
+            document.getElementById('historyDetailModal').classList.remove('hidden');
+        }
+
+        function closeHistoryDetailModal() {
+            document.getElementById('historyDetailModal').classList.add('hidden');
+        }
+
+        // =========================================================================
         // 11. GOOGLE DRIVE AUTO-SYNC & MANUAL JSON EXPORT/IMPORT (iOS PWA SAFE)
         // =========================================================================
         function initGoogleClientInput() {
@@ -1502,6 +2636,16 @@
 
         function closeConfirmModal() {
             document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function escapeJsStr(str) {
+            return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
     </script>
 </body>
